@@ -2208,7 +2208,8 @@ const FX = (() => {
       const nw = im.naturalWidth, nh = im.naturalHeight;
       let sc = Math.min(W / nw, H / nh), w = nw * sc, h = nh * sc, top = (H - h) / 2;
       if(top < minTop){ top = minTop; if(top + h > H){ sc = Math.min(W / nw, Math.max(1, H - minTop) / nh); w = nw * sc; h = nh * sc; } }
-      g.drawImage(im, (W - w) / 2, top, w, h);
+      const ms = window.__memeScale || 1, cx = W / 2, cy = top + h / 2;
+      g.drawImage(im, cx - w * ms / 2, cy - h * ms / 2, w * ms, h * ms);
     }
     if(ok(ov)) g.drawImage(ov, (W - ow) / 2, oy, ow, oh);
   }
@@ -2317,7 +2318,19 @@ const Player = (() => {
 
   function setPlaying(p){ playing = p; play.innerHTML = p ? ICONS.pause : ICONS.play; play.setAttribute('aria-label', p ? 'Pause' : 'Play'); }
 
+  let zraf = 0;
+  function zoomApply(){
+    const s = segs[idx];
+    if(!s){ stage.style.transform = ''; window.__memeScale = 1; return; }
+    const z0 = s.z0 == null ? 1 : s.z0, z1 = s.z1 == null ? 1 : s.z1;
+    const prog = s.dur ? Math.min(1, Math.max(0, (aud.currentTime || 0) / s.dur)) : 0;
+    const sc = z0 + (z1 - z0) * prog;
+    stage.style.transform = sc === 1 ? '' : 'scale(' + sc + ')'; window.__memeScale = sc;
+  }
+  function zoomLoop(){ zraf = 0; zoomApply(); if(playing && !aud.paused) zraf = requestAnimationFrame(zoomLoop); }
+
   function update(){
+    zoomApply(); if(!zraf) zraf = requestAnimationFrame(zoomLoop);
     const s = segs[idx], t = s ? s.start + (aud.currentTime || 0) : 0;
     seek.value = total ? Math.min(1000, (t/total)*1000) : 0;
     time.textContent = fmt(t) + ' / ' + fmt(total);
@@ -2343,19 +2356,27 @@ const Player = (() => {
     const m = Store.music();
     if(!m){ musUrl = null; musDur = 0; mus.removeAttribute('src'); }
     else { if(musUrl !== m.url){ musUrl = m.url; mus.src = m.url; } musDur = await getDur(m); }
+    let memeCount = 0;   // memes alternate: 1st grows, 2nd shrinks, 3rd grows ...
     for(let n = 0; n < sets.length; n++){
       for(const sec of SECTIONS){
         const im = sets[n].files[sec.img], au = sets[n].files[sec.audio];
         if(!im || !au) continue;
         const d = await getDur(au);
-        if(d > 0) next.push({name:'Asset ' + (n+1) + ' \u00b7 ' + sec.name, short:'#' + (n+1) + ' ' + sec.name, cls:sec.cls, img:im.url, audio:au.url, dur:d});
+        if(d > 0){
+          const seg = {name:'Asset ' + (n+1) + ' \u00b7 ' + sec.name, short:'#' + (n+1) + ' ' + sec.name, cls:sec.cls, img:im.url, audio:au.url, dur:d, z0:1, z1:1};
+          if(sec.cls === 'meme'){   // 7.5% smaller <-> fit to screen, spread evenly over the whole meme audio
+            const small = 0.925, grow = memeCount++ % 2 === 0;
+            seg.z0 = grow ? small : 1; seg.z1 = grow ? 1 : small;
+          }
+          next.push(seg);
+        }
       }
     }
     if(my !== token) return; // a newer build started
     let t = 0; next.forEach(x => { x.start = t; t += x.dur; });
     if(next.length && musDur > t + 0.01){   // video shorter than the music: last image stays on screen
       const last = next[next.length - 1];   // tail keeps showing the last image (meme / comment / reaction)
-      next.push({name:last.name, short:last.short, cls:last.cls, img:last.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true});
+      next.push({name:last.name, short:last.short, cls:last.cls, img:last.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true, z0:last.z1, z1:last.z1});
       t = musDur;
     }
     segs = next; total = t;
@@ -2586,7 +2607,7 @@ const Exporter = (() => {
       const fx = FX.current(), fxc = fx ? Object.assign(document.createElement('canvas'), {width:W, height:H}) : null;
       const g = canvas.getContext('2d', {alpha:false});
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      const drawSeg = i => {
+      const drawSeg = (i, t) => {
         if(!imgs[i]){ g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(ovImg, ox, oy, ow, oh); return; }   // empty tail = black screen, overlay stays
         const im = imgs[i], nw = im.naturalWidth, nh = im.naturalHeight;
         let sc = Math.min(W / nw, H / nh), w = nw * sc, h = nh * sc, top = (H - h) / 2;
@@ -2594,8 +2615,10 @@ const Exporter = (() => {
           top = minTop;
           if(top + h > H){ sc = Math.min(W / nw, Math.max(1, H - minTop) / nh); w = nw * sc; h = nh * sc; }
         }
+        const sg = list[i], z0 = sg.z0 == null ? 1 : sg.z0, z1 = sg.z1 == null ? 1 : sg.z1;
+        const pr = sg.dur ? Math.min(1, Math.max(0, (t - sg.start) / sg.dur)) : 0, ms = z0 + (z1 - z0) * pr;
         g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-        g.drawImage(im, (W - w) / 2, top, w, h);
+        g.drawImage(im, W / 2 - w * ms / 2, top + h / 2 - h * ms / 2, w * ms, h * ms);
         g.drawImage(ovImg, ox, oy, ow, oh);
       };
 
@@ -2616,7 +2639,8 @@ const Exporter = (() => {
         const t = i / fps;
         let si = Math.max(cur, 0);
         while(si + 1 < list.length && list[si + 1].start <= t + 1e-9) si++;
-        if(si !== cur){ drawSeg(si); cur = si; key = true; }
+        const moving = list[si].z0 !== list[si].z1;   // zoom segments are redrawn every frame
+        if(si !== cur){ cur = si; key = true; drawSeg(si, t); } else if(moving) drawSeg(si, t);
         let src = canvas;
         if(fx && t < fx.duration){ FX.apply(fxc, canvas, t, fx); src = fxc; }
         const frame = new VideoFrame(src, {timestamp:Math.round(i * 1e6 / fps), duration:Math.round(1e6 / fps)});

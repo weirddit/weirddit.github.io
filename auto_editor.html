@@ -222,7 +222,8 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
     <section class="card" id="module-assets">
       <h2>Upload Assets</h2>
       <div class="actions">
-        <button class="add-btn" id="addBtn">+ Add Assets</button>
+        <button class="add-btn" id="addBtn">+ Add Music</button>
+        <input type="file" id="musInput" accept="audio/*" hidden>
         <button class="add-btn alt" id="piBtn" type="button">Choose Pattern Intrupt</button>
       </div>
       <div class="sets" id="sets"></div>
@@ -2138,7 +2139,7 @@ const SLOTS = [
   {key:'reactionAudio', label:'reaction audio', accept:'audio/*', type:'audio'}
 ];
 const Store = (() => {
-  let sets = [], sid = 0, fid = 0;
+  let sets = [], sid = 0, fid = 0, music = null;
   const emit = () => Bus.emit('assets:changed', sets);
   const slotOf = k => SLOTS.find(x => x.key === k);
   const revoke = set => Object.values(set.files).forEach(f => URL.revokeObjectURL(f.url));
@@ -2157,6 +2158,12 @@ const Store = (() => {
       const set = sets.find(x => x.id === id); if(!set || !set.files[key]) return;
       URL.revokeObjectURL(set.files[key].url); delete set.files[key]; emit();
     },
+    setMusic(list){
+      const f = [...list].find(x => x.type.startsWith('audio')); if(!f) return;
+      if(music) URL.revokeObjectURL(music.url);
+      music = {id:++fid, name:f.name, size:f.size, url:URL.createObjectURL(f)}; emit();
+    },
+    music:() => music,
     sets:() => sets
   };
 })();
@@ -2278,6 +2285,26 @@ const Player = (() => {
     {name:'Reaction', img:'reactionImage', audio:'reactionAudio', cls:'reaction'}
   ];
   const durs = new Map();
+  const MUSIC_VOL = 0.3;
+  const mus = new Audio(); mus.preload = 'auto'; mus.volume = MUSIC_VOL;
+  let musUrl = null, musDur = 0;
+  const wavs = new Map();
+  // silent wav of n seconds (fills the empty tail with a black screen)
+  function silentWav(sec){
+    const k = sec.toFixed(3); if(wavs.has(k)) return wavs.get(k);
+    const sr = 8000, n = Math.max(1, Math.round(sec * sr)), b = new DataView(new ArrayBuffer(44 + n));
+    const w = (o, t) => { for(let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+    w(0,'RIFF'); b.setUint32(4, 36 + n, true); w(8,'WAVE'); w(12,'fmt '); b.setUint32(16,16,true); b.setUint16(20,1,true); b.setUint16(22,1,true);
+    b.setUint32(24,sr,true); b.setUint32(28,sr,true); b.setUint16(32,1,true); b.setUint16(34,8,true); w(36,'data'); b.setUint32(40,n,true);
+    for(let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+    const u = URL.createObjectURL(new Blob([b], {type:'audio/wav'})); wavs.set(k, u); return u;
+  }
+  function musSync(force){
+    if(!musUrl || !segs.length) return;
+    const s = segs[idx], t = s.start + (aud.currentTime || 0), live = playing && !aud.paused && t < musDur - 0.05;
+    if(force || Math.abs(mus.currentTime - t) > 0.3){ try{ if(t < musDur) mus.currentTime = t; }catch(e){} }
+    if(live){ if(mus.paused) mus.play().catch(()=>{}); } else mus.pause();
+  }
   let segs = [], total = 0, idx = 0, playing = false, token = 0, raf = 0;
   const fmt = s => isFinite(s) ? Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0') : '0:00';
 
@@ -2294,14 +2321,17 @@ const Player = (() => {
     const s = segs[idx], t = s ? s.start + (aud.currentTime || 0) : 0;
     seek.value = total ? Math.min(1000, (t/total)*1000) : 0;
     time.textContent = fmt(t) + ' / ' + fmt(total);
+    musSync(false);
     fxKick();
   }
 
   function go(i, offset, autoplay){
     idx = i; const s = segs[i];
-    stage.src = s.img;
+    const gap = !s.img;
+    stage.style.visibility = gap ? 'hidden' : ''; document.querySelector('.overlay').style.visibility = gap ? 'hidden' : '';
+    if(!gap) stage.src = s.img;
     screen.classList.add('has-media');
-    const apply = () => { aud.currentTime = offset; if(autoplay) aud.play().catch(()=>{}); update(); };
+    const apply = () => { aud.currentTime = offset; if(autoplay) aud.play().catch(()=>{}); update(); musSync(true); };
     if(aud.src === s.audio) apply();
     else { aud.src = s.audio; aud.addEventListener('loadedmetadata', apply, {once:true}); }
   }
@@ -2309,6 +2339,10 @@ const Player = (() => {
   async function build(){
     const my = ++token, next = [];
     const sets = Store.sets();
+    mus.pause();
+    const m = Store.music();
+    if(!m){ musUrl = null; musDur = 0; mus.removeAttribute('src'); }
+    else { if(musUrl !== m.url){ musUrl = m.url; mus.src = m.url; } musDur = await getDur(m); }
     for(let n = 0; n < sets.length; n++){
       for(const sec of SECTIONS){
         const im = sets[n].files[sec.img], au = sets[n].files[sec.audio];
@@ -2319,6 +2353,10 @@ const Player = (() => {
     }
     if(my !== token) return; // a newer build started
     let t = 0; next.forEach(x => { x.start = t; t += x.dur; });
+    if(next.length && musDur > t + 0.01){   // video shorter than the music: rest stays empty black
+      next.push({name:'Empty (black)', short:'Empty', cls:'', img:null, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true});
+      t = musDur;
+    }
     segs = next; total = t;
     aud.pause(); setPlaying(false);
     play.disabled = seek.disabled = !segs.length;
@@ -2334,16 +2372,17 @@ const Player = (() => {
 
   play.onclick = () => {
     if(!segs.length) return;
-    if(playing){ aud.pause(); setPlaying(false); return; }
+    if(playing){ aud.pause(); mus.pause(); setPlaying(false); return; }
     setPlaying(true);
     if(idx === segs.length - 1 && aud.ended) go(0, 0, true);
     else aud.play().catch(()=>{});
+    musSync(true);
     fxKick();
   };
   aud.ontimeupdate = update;
   aud.onended = () => {
     if(idx < segs.length - 1) go(idx + 1, 0, true);
-    else { setPlaying(false); update(); }
+    else { setPlaying(false); mus.pause(); update(); }
   };
   seek.oninput = () => {
     if(!total) return;
@@ -2384,7 +2423,7 @@ const Player = (() => {
   Bus.on('fx:changed', () => { if(!playing) FX.preview(stage, overlay, fxKick); });
 
   Bus.on('assets:changed', build);
-  Bus.on('export:start', () => { aud.pause(); setPlaying(false); });
+  Bus.on('export:start', () => { aud.pause(); mus.pause(); setPlaying(false); });
 })();
 
 /* ---------- Module: Assets UI (each "Add Memes" click = one asset of 4 files) ---------- */
@@ -2395,7 +2434,12 @@ const AssetsUI = (() => {
   let expandedId = null;        // only one asset is fully shown at a time
   const seen = new Set();       // asset ids already rendered once
   const wasReady = new Map();   // asset id -> was it complete last render
-  addBtn.onclick = () => { Store.addSet(); setsEl.scrollTop = setsEl.scrollHeight; };
+  const musInput = document.getElementById('musInput');
+  addBtn.onclick = () => {
+    if(!Store.music()){ musInput.click(); return; }   // step 1: background music
+    Store.addSet(); setsEl.scrollTop = setsEl.scrollHeight;
+  };
+  musInput.onchange = () => { Store.setMusic(musInput.files); musInput.value = ''; };
   // stop the browser from opening a file if it is accidentally dropped on the page
   ['dragover','drop'].forEach(e => window.addEventListener(e, ev => ev.preventDefault()));
 
@@ -2422,9 +2466,11 @@ const AssetsUI = (() => {
 
   function render(sets){
     // lock "Add Assets" until every existing asset has all its files
+    const hasMusic = !!Store.music();
+    addBtn.textContent = hasMusic ? '+ Add Assets' : '+ Add Music';
     const allReady = sets.every(set => SLOTS.every(sl => set.files[sl.key]));
-    addBtn.disabled = !allReady;
-    addBtn.title = allReady ? '' : 'Upload all files of the current asset first';
+    addBtn.disabled = hasMusic && !allReady;
+    addBtn.title = !hasMusic ? 'Upload 30s background music (plays at 30% volume)' : (allReady ? '' : 'Upload all files of the current asset first');
     setsEl.innerHTML = '';
     // update which asset is open before drawing anything
     sets.forEach(set => {
@@ -2454,6 +2500,7 @@ const AssetsUI = (() => {
     });
   }
   Bus.on('assets:changed', render);
+  render(Store.sets());
 })();
 
 /* ---------- Module: Exporter (MP4 / H.264 / 1080x1920 / 30 fps / 12 Mbps CBR) ---------- */
@@ -2497,11 +2544,19 @@ const Exporter = (() => {
     const L = new Float32Array(n), R = new Float32Array(n);
     const ctx = new OfflineAudioContext(2, 1, sr);
     for(const s of list){
+      if(s.gap) continue;
       const buf = await ctx.decodeAudioData((await (await fetch(s.audio)).arrayBuffer()));
       const a = buf.getChannelData(0), b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a;
       const off = Math.round(s.start * sr), len = Math.min(a.length, n - off);
       if(len > 0){ L.set(a.subarray(0, len), off); R.set(b.subarray(0, len), off); }
     }
+    const m = Store.music();
+    if(m){   // background music at 30% volume, from t=0
+      const G = 0.3, buf = await ctx.decodeAudioData((await (await fetch(m.url)).arrayBuffer()));
+      const a = buf.getChannelData(0), b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a, len = Math.min(a.length, n);
+      for(let i = 0; i < len; i++){ L[i] += a[i] * G; R[i] += b[i] * G; }
+    }
+    for(let i = 0; i < n; i++){ if(L[i] > 1) L[i] = 1; else if(L[i] < -1) L[i] = -1; if(R[i] > 1) R[i] = 1; else if(R[i] < -1) R[i] = -1; }
     return {L, R, n};
   }
 
@@ -2518,7 +2573,7 @@ const Exporter = (() => {
       // load everything first, so nothing depends on the uploaded files afterwards
       const overlayEl = document.querySelector('.overlay');
       const ovImg = await loadImg(overlayEl.src);
-      const imgs = await Promise.all(list.map(s => loadImg(s.img)));
+      const imgs = await Promise.all(list.map(s => s.img ? loadImg(s.img) : null));
       const audio = await buildAudio(list, total);
       progress(0.05); await tick();
 
@@ -2531,6 +2586,7 @@ const Exporter = (() => {
       const g = canvas.getContext('2d', {alpha:false});
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       const drawSeg = i => {
+        if(!imgs[i]){ g.fillStyle = '#000'; g.fillRect(0, 0, W, H); return; }   // empty tail = black screen
         const im = imgs[i], nw = im.naturalWidth, nh = im.naturalHeight;
         let sc = Math.min(W / nw, H / nh), w = nw * sc, h = nh * sc, top = (H - h) / 2;
         if(top < minTop){

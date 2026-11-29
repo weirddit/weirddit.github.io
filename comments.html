@@ -263,15 +263,46 @@
     });
 
     // ---- save as image ----
+    // Content ke right edge tak hi crop karta hai (khali jagah nahi chhodta)
+    function fitCommentWidth(c) {
+      var cr = c.getBoundingClientRect();
+      var padR = parseFloat(getComputedStyle(c).paddingLeft) || 0;
+      var max = 0;
+      function addText(el) {
+        if (!el) return;
+        var r = document.createRange();
+        r.selectNodeContents(el);
+        var rr = r.getBoundingClientRect();
+        if (rr.width) max = Math.max(max, rr.right);
+      }
+      addText(c.querySelector('.title'));
+      c.querySelectorAll('.header > span').forEach(addText);
+      addText(document.getElementById('text'));
+      c.querySelectorAll('.actions .btn').forEach(function (b) {
+        max = Math.max(max, b.getBoundingClientRect().right);
+      });
+      return Math.ceil(max - cr.left + padR) + 2;
+    }
+
     document.getElementById('save').addEventListener('click', function () {
       if (document.activeElement) document.activeElement.blur();
       document.body.classList.add('capturing');
-      html2canvas(document.getElementById('comment'), {
+      var c = document.getElementById('comment');
+      var oldW = c.style.width, oldMax = c.style.maxWidth;
+      var w = fitCommentWidth(c);
+      c.style.width = w + 'px';
+      c.style.maxWidth = w + 'px';
+      function restore() {
+        c.style.width = oldW;
+        c.style.maxWidth = oldMax;
+        document.body.classList.remove('capturing');
+      }
+      html2canvas(c, {
         backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
         scale: 3
       }).then(function (canvas) {
         canvas.toBlob(function (blob) {
-          document.body.classList.remove('capturing');
+          restore();
           if (!blob) { alert('Image save nahi ho payi. Avatar par click karke picture dobara chuno.'); return; }
           var a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
@@ -280,7 +311,7 @@
           setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }, 'image/png');
       }).catch(function () {
-        document.body.classList.remove('capturing');
+        restore();
         alert('Image save nahi ho payi. Internet check karo aur avatar par click karke picture dobara chuno.');
       });
     });

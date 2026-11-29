@@ -2353,8 +2353,9 @@ const Player = (() => {
     }
     if(my !== token) return; // a newer build started
     let t = 0; next.forEach(x => { x.start = t; t += x.dur; });
-    if(next.length && musDur > t + 0.01){   // video shorter than the music: rest stays empty black
-      next.push({name:'Empty (black)', short:'Empty', cls:'', img:null, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true});
+    if(next.length && musDur > t + 0.01){   // video shorter than the music: last image stays on screen
+      const last = next[next.length - 1];   // tail keeps showing the last image (meme / comment / reaction)
+      next.push({name:last.name, short:last.short, cls:last.cls, img:last.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true});
       t = musDur;
     }
     segs = next; total = t;

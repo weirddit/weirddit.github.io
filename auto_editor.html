@@ -2328,7 +2328,7 @@ const Player = (() => {
   function go(i, offset, autoplay){
     idx = i; const s = segs[i];
     const gap = !s.img;
-    stage.style.visibility = gap ? 'hidden' : ''; document.querySelector('.overlay').style.visibility = gap ? 'hidden' : '';
+    stage.style.visibility = gap ? 'hidden' : '';   // overlay always stays visible
     if(!gap) stage.src = s.img;
     screen.classList.add('has-media');
     const apply = () => { aud.currentTime = offset; if(autoplay) aud.play().catch(()=>{}); update(); musSync(true); };
@@ -2586,7 +2586,7 @@ const Exporter = (() => {
       const g = canvas.getContext('2d', {alpha:false});
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       const drawSeg = i => {
-        if(!imgs[i]){ g.fillStyle = '#000'; g.fillRect(0, 0, W, H); return; }   // empty tail = black screen
+        if(!imgs[i]){ g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(ovImg, ox, oy, ow, oh); return; }   // empty tail = black screen, overlay stays
         const im = imgs[i], nw = im.naturalWidth, nh = im.naturalHeight;
         let sc = Math.min(W / nw, H / nh), w = nw * sc, h = nh * sc, top = (H - h) / 2;
         if(top < minTop){

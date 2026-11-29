@@ -2356,7 +2356,6 @@ const Player = (() => {
     const m = Store.music();
     if(!m){ musUrl = null; musDur = 0; mus.removeAttribute('src'); }
     else { if(musUrl !== m.url){ musUrl = m.url; mus.src = m.url; } musDur = await getDur(m); }
-    let memeCount = 0;   // memes alternate: 1st grows, 2nd shrinks, 3rd grows ...
     for(let n = 0; n < sets.length; n++){
       for(const sec of SECTIONS){
         const im = sets[n].files[sec.img], au = sets[n].files[sec.audio];
@@ -2365,8 +2364,7 @@ const Player = (() => {
         if(d > 0){
           const seg = {name:'Asset ' + (n+1) + ' \u00b7 ' + sec.name, short:'#' + (n+1) + ' ' + sec.name, cls:sec.cls, img:im.url, audio:au.url, dur:d, z0:1, z1:1};
           if(sec.cls === 'meme'){   // 7.5% smaller <-> fit to screen, spread evenly over the whole meme audio
-            const small = 0.925, grow = memeCount++ % 2 === 0;
-            seg.z0 = grow ? small : 1; seg.z1 = grow ? 1 : small;
+            seg.z0 = 0.925; seg.z1 = 1;   // always zoom in: smaller -> fit to screen
           }
           next.push(seg);
         }

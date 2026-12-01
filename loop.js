@@ -76,8 +76,8 @@ window.LoopAnimations = [
          Timing seconds mein hai (tail chhoti ho to automatic scale ho jaati hai), tail ke shuru ke ~10% baad start hoti hai. */
       const L = Math.hypot(W, H), half = L / 2;
       const dx = W / L, dy = -H / L, nx = H / L, ny = W / L;     // dx,dy = diagonal (left-bottom -> right-top), nx,ny = uske perpendicular
-      const lw = W * 0.0065, off = lw * 0.8;                      // line ki motai, aur dono lines ke beech ka offset (chipakne ke liye)
-      const minLen = (W * 0.06) / half, maxLen = 0.7;             // comet ki tail ki min / max length (half-diagonal ke hisaab se)
+      const lw = W * 0.016, off = lw * 0.8;                      // line ki motai, aur dono lines ke beech ka offset (chipakne ke liye)
+      const minLen = 0.42, maxLen = 1.25;             // comet ki tail ki min / max length (half-diagonal ke hisaab se)
       const TA = 0.30, TP = 0.22, TX = 0.50;                      // approach / pause / nikalna (seconds)
       const k = Math.min(1, 0.75 * e.dur / (TA + TP + TX));
       const tc = p * e.dur - 0.1 * e.dur;                         // comet start hone ke baad ke seconds
@@ -89,7 +89,7 @@ window.LoopAnimations = [
       };
       if (tc > 0) {
         const head = pos(tc);
-        let tail = Math.min(pos(tc - 0.07 * k), head - minLen); tail = Math.max(tail, head - maxLen);
+        let tail = Math.min(pos(tc - 0.12 * k), head - minLen); tail = Math.max(tail, head - maxLen);
         if (head < 2.1 && tail < 1.3) {
           for (const sg of [1, -1]) {                             // 1 = left-bottom wali, -1 = right-top wali
             const hx = W / 2 + sg * (dx * head * half + nx * off), hy = H / 2 + sg * (dy * head * half + ny * off);
@@ -97,11 +97,11 @@ window.LoopAnimations = [
             const gr = g.createLinearGradient(tx, ty, hx, hy);
             gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
             g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-            g.shadowColor = '#fff'; g.shadowBlur = lw * 3;
+            g.shadowColor = '#fff'; g.shadowBlur = lw * 2.5;
             g.fillStyle = gr; g.beginPath();                      // patla triangle: head moti, tail nokdaar
             g.moveTo(hx + nx * lw / 2, hy + ny * lw / 2); g.lineTo(tx, ty); g.lineTo(hx - nx * lw / 2, hy - ny * lw / 2);
             g.closePath(); g.fill();
-            g.fillStyle = '#fff'; g.beginPath(); g.arc(hx, hy, lw * 0.7, 0, Math.PI * 2); g.fill();   // chamakta head
+            g.fillStyle = '#fff'; g.beginPath(); g.arc(hx, hy, lw * 0.8, 0, Math.PI * 2); g.fill();   // chamakta head
             g.restore();
           }
         }

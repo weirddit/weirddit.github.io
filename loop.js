@@ -23,10 +23,8 @@
         const W = e.W, H = e.H;
         const ZOOM = 1.25;
         const BW = 0.7;
-        const WIPE_END = 0.45;
         const ZOOM_START = 0.3;
 
-        const wp = e.inOut(e.clamp(p / WIPE_END));
         const zp = e.inn(e.clamp((p - ZOOM_START) / (1 - ZOOM_START)));
         const s = 1 + (ZOOM - 1) * zp;
 
@@ -37,11 +35,9 @@
         g.drawImage(e.frame, 0, 0);
         g.restore();
 
-        if (wp > 0) {
-          const x = W * (1 - wp);
+        {
           g.save();
           g.setTransform(1, 0, 0, 1, 0, 0);
-          g.beginPath(); g.rect(x, 0, W - x + 1, H); g.clip();
           g.globalCompositeOperation = 'saturation'; g.globalAlpha = BW; g.fillStyle = '#808080';
           g.fillRect(0, 0, W, H);
           g.restore();

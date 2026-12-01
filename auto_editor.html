@@ -2178,6 +2178,72 @@ const Store = (() => {
   };
 })();
 
+const LoopSound = (() => {
+  let ctx = null, node = null, token = 0;
+  const bufs = new Map(), pending = new Set();
+  const context = () => {
+    if(!ctx){ const AC = window.AudioContext || window.webkitAudioContext; if(AC) ctx = new AC(); }
+    return ctx;
+  };
+  const spec = (fx, dur) => fx && typeof fx.sound === 'function' ? fx.sound(dur) : null;
+  async function decode(src){
+    if(bufs.has(src)) return bufs.get(src);
+    const c = context(); if(!c) return null;
+    const buf = await c.decodeAudioData(await (await fetch(src)).arrayBuffer());
+    bufs.set(src, buf); return buf;
+  }
+  function load(src){
+    if(bufs.has(src) || pending.has(src)) return;
+    pending.add(src);
+    decode(src).catch(() => {}).then(() => pending.delete(src));
+  }
+  function stop(){
+    token++;
+    if(!node) return;
+    try{ node.src.stop(); }catch(e){}
+    try{ node.src.disconnect(); node.gain.disconnect(); }catch(e){}
+    node = null;
+  }
+  function launch(sp, buf, tt){
+    const c = ctx, rate = buf.duration / sp.len;
+    if(tt >= sp.len) return;
+    const src = c.createBufferSource(), gain = c.createGain();
+    src.buffer = buf; src.playbackRate.value = rate;
+    gain.gain.value = sp.gain == null ? 1 : sp.gain;
+    src.connect(gain); gain.connect(c.destination);
+    if(tt >= 0) src.start(0, tt * rate); else src.start(c.currentTime - tt, 0);
+    node = {src, gain, sp, base:c.currentTime - tt};
+  }
+  function sync(fx, seg, t, active){
+    const sp = active && seg && seg.gap ? spec(fx, seg.dur) : null;
+    if(!sp){ if(node) stop(); return; }
+    const tt = t - sp.at;
+    if(tt >= sp.len){ if(node) stop(); return; }
+    const c = context(); if(!c) return;
+    if(c.state === 'suspended') c.resume().catch(() => {});
+    if(node){
+      if(node.sp.src === sp.src && Math.abs((c.currentTime - node.base) - tt) <= 0.12) return;
+      stop();
+    }
+    if(tt < -0.1) return;
+    const buf = bufs.get(sp.src);
+    if(!buf){ load(sp.src); return; }
+    launch(sp, buf, tt);
+  }
+  function demo(fx, dur){
+    stop();
+    const sp = spec(fx, dur); if(!sp) return;
+    const c = context(); if(!c) return;
+    c.resume().catch(() => {});
+    const tok = token, t0 = performance.now();
+    decode(sp.src).then(buf => {
+      if(!buf || tok !== token) return;
+      launch(sp, buf, (performance.now() - t0) / 1000 - sp.at);
+    }).catch(() => {});
+  }
+  return {sync, stop, demo, load};
+})();
+
 /* ---------- Module: FX (pattern intrupt engine; the animations themselves live in pattern_intrupt.js) ---------- */
 const FX = (() => {
   const $ = id => document.getElementById(id);
@@ -2304,7 +2370,8 @@ const FX = (() => {
     compose(clean.getContext('2d'), PW, PH, im, ov); applyLoop(cv, clean, t, dur, fx); cv.classList.add('on');
   }
   function previewLoop(im, ov, sec, done){   // short demo of the chosen loop animation
-    hide(); const fx = loopCurrent(); if(!fx) return;
+    hide(); const fx = loopCurrent(); LoopSound.stop(); if(!fx) return;
+    LoopSound.demo(fx, sec);
     const t0 = performance.now();
     const step = now => {
       const t = (now - t0) / 1000;
@@ -2368,7 +2435,9 @@ const Player = (() => {
     for(let i = 0; i < n; i++) b.setUint8(44 + i, 128);
     const u = URL.createObjectURL(new Blob([b], {type:'audio/wav'})); wavs.set(k, u); return u;
   }
+  function loopSnd(){ LoopSound.sync(FX.loopCurrent(), segs[idx], aud.currentTime || 0, playing && !aud.paused); }
   function musSync(force){
+    loopSnd();
     if(!musUrl || !segs.length) return;
     const s = segs[idx], t = s.start + (aud.currentTime || 0), live = playing && !aud.paused && t < musDur - 0.05;
     if(force || Math.abs(mus.currentTime - t) > 0.3){ try{ if(t < musDur) mus.currentTime = t; }catch(e){} }
@@ -2460,7 +2529,7 @@ const Player = (() => {
 
   play.onclick = () => {
     if(!segs.length) return;
-    if(playing){ aud.pause(); mus.pause(); setPlaying(false); return; }
+    if(playing){ aud.pause(); mus.pause(); LoopSound.stop(); setPlaying(false); return; }
     setPlaying(true);
     if(idx === segs.length - 1 && aud.ended) go(0, 0, true);
     else aud.play().catch(()=>{});
@@ -2470,7 +2539,7 @@ const Player = (() => {
   aud.ontimeupdate = update;
   aud.onended = () => {
     if(idx < segs.length - 1) go(idx + 1, 0, true);
-    else { setPlaying(false); mus.pause(); update(); }
+    else { setPlaying(false); mus.pause(); LoopSound.stop(); update(); }
   };
   seek.oninput = () => {
     if(!total) return;
@@ -2504,7 +2573,7 @@ const Player = (() => {
   function fxFrame(){
     raf = 0; const fx = FX.current(), t = aud.currentTime || 0;
     const lseg = segs[idx];   // tail where the last image just stays -> loop animation (fitted to the tail length)
-    if(FX.loopCurrent() && lseg && lseg.gap){ FX.drawLoop(stage, overlay, t, lseg.dur); if(playing && !aud.paused) raf = requestAnimationFrame(fxFrame); return; }
+    if(FX.loopCurrent() && lseg && lseg.gap){ loopSnd(); FX.drawLoop(stage, overlay, t, lseg.dur); if(playing && !aud.paused) raf = requestAnimationFrame(fxFrame); return; }
     if(!fx || !segs.length || idx !== 0 || t >= fx.duration){ FX.hide(); return; }
     FX.draw(stage, overlay, t);
     if(playing && !aud.paused) raf = requestAnimationFrame(fxFrame);
@@ -2514,7 +2583,7 @@ const Player = (() => {
   Bus.on('loop:changed', () => { if(!playing) FX.previewLoop(stage, overlay, 1.8, fxKick); });
 
   Bus.on('assets:changed', build);
-  Bus.on('export:start', () => { aud.pause(); mus.pause(); setPlaying(false); });
+  Bus.on('export:start', () => { aud.pause(); mus.pause(); LoopSound.stop(); setPlaying(false); });
 })();
 
 /* ---------- Module: Assets UI (each "Add Memes" click = one asset of 4 files) ---------- */
@@ -2640,6 +2709,23 @@ const Exporter = (() => {
       const a = buf.getChannelData(0), b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a;
       const off = Math.round(s.start * sr), len = Math.min(a.length, n - off);
       if(len > 0){ L.set(a.subarray(0, len), off); R.set(b.subarray(0, len), off); }
+    }
+    const lfxa = FX.loopCurrent();
+    if(lfxa && typeof lfxa.sound === 'function'){
+      for(const s of list){
+        if(!s.gap) continue;
+        const sp = lfxa.sound(s.dur); if(!sp) continue;
+        const buf = await ctx.decodeAudioData((await (await fetch(sp.src)).arrayBuffer()));
+        const a = buf.getChannelData(0), b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a;
+        const gain = sp.gain == null ? 1 : sp.gain, step = a.length / (sp.len * sr);
+        const off = Math.round((s.start + sp.at) * sr), cnt = Math.min(Math.round(sp.len * sr), n - off);
+        for(let j = 0; j < cnt; j++){
+          const x = j * step, i0 = Math.floor(x); if(i0 >= a.length) break;
+          const i1 = Math.min(i0 + 1, a.length - 1), f = x - i0;
+          L[off + j] += (a[i0] * (1 - f) + a[i1] * f) * gain;
+          R[off + j] += (b[i0] * (1 - f) + b[i1] * f) * gain;
+        }
+      }
     }
     const m = Store.music();
     if(m){   // background music at 30% volume, from t=0

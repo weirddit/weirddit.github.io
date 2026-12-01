@@ -2440,8 +2440,8 @@ const Player = (() => {
     }
     if(my !== token) return; // a newer build started
     let t = 0; next.forEach(x => { x.start = t; t += x.dur; });
-    if(next.length && musDur > t + 0.01){   // video shorter than the music: last image stays on screen
-      const last = next[next.length - 1];   // tail keeps showing the last image (meme / comment / reaction)
+    if(next.length && musDur > t + 0.01){   // video shorter than the music: the 1st image stays on screen
+      const last = next[0];   // tail keeps showing the 1st image (first meme image)
       next.push({name:last.name, short:last.short, cls:last.cls, img:last.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true, z0:last.z1, z1:last.z1});
       t = musDur;
     }

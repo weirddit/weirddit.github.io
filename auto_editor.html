@@ -2372,9 +2372,9 @@ const Player = (() => {
     }
     if(my !== token) return; // a newer build started
     let t = 0; next.forEach(x => { x.start = t; t += x.dur; });
-    if(next.length && musDur > t + 0.01){   // video shorter than the music: last image stays on screen
-      const last = next[next.length - 1];   // tail keeps showing the last image (meme / comment / reaction)
-      next.push({name:last.name, short:last.short, cls:last.cls, img:last.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true, z0:last.z1, z1:last.z1});
+    if(next.length && musDur > t + 0.01){   // video shorter than the music: the FIRST image comes back and stays on screen
+      const first = next[0];   // tail keeps showing the first image (Asset 1 meme) instead of the last one
+      next.push({name:first.name, short:first.short, cls:first.cls, img:first.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true, z0:first.z1, z1:first.z1});
       t = musDur;
     }
     segs = next; total = t;

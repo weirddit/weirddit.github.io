@@ -225,6 +225,7 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
         <button class="add-btn" id="addBtn">+ Add Music</button>
         <input type="file" id="musInput" accept="audio/*" hidden>
         <button class="add-btn alt" id="piBtn" type="button">Choose Pattern Intrupt</button>
+        <button class="add-btn alt" id="lpBtn" type="button">Choose Loop Animation</button>
       </div>
       <div class="sets" id="sets"></div>
     </section>
@@ -2111,8 +2112,17 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   </div>
 </div>
 
+<div class="modal" id="lpModal" hidden role="dialog" aria-modal="true" aria-labelledby="lpTitle">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="lpTitle">Choose Loop Animation</h3><button class="rm" id="lpClose" type="button" aria-label="Close">✕</button></div>
+    <div id="lpItems"></div>
+  </div>
+</div>
+
 <!-- all pattern animations live in this separate file (keep it in the same folder as this html) -->
 <script src="pattern_intrupt.js"></script>
+<!-- loop animations (tail where the last image stays) live in this file too -->
+<script src="loop.js"></script>
 <script>
 /* ---------- Module: Bus (communication between modules) ---------- */
 const Bus = (() => {
@@ -2272,7 +2282,65 @@ const FX = (() => {
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !modal.hidden) close(); });
   label();
 
-  return {current, apply, draw, preview, hide};
+  /* ===== LOOP ANIMATION (loop.js): plays over the tail where the last image just stays, fitted to the exact tail length ===== */
+  const lpList = () => Array.isArray(window.LoopAnimations) ? window.LoopAnimations : [];
+  let lpId = null; try{ lpId = localStorage.getItem('lpSel') || null; }catch(e){}
+  const loopCurrent = () => lpList().find(x => x.id === lpId) || null;
+  const clamp01 = x => Math.min(1, Math.max(0, x));
+  const loopHelpers = Object.assign({clamp:clamp01, inn:p => p * p * p, inOut:p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2}, helpers);
+
+  /* t = seconds since the tail started, dur = tail length. The last exported frame reaches p = 1 exactly. */
+  function applyLoop(out, clean, t, dur, fx){
+    const g = out.getContext('2d'), W = out.width, H = out.height;
+    const p = clamp01(t / Math.max(1e-3, dur - 1 / 30));
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.drawImage(clean, 0, 0);
+    try{ fx.render(g, p, Object.assign({W, H, t, dur, f:Math.floor(t * 30 + 1e-6), frame:clean}, loopHelpers)); }
+    catch(err){ console.error('Loop animation error:', err); g.restore(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(clean, 0, 0); }
+    g.restore();
+  }
+  function drawLoop(im, ov, t, dur){
+    const fx = loopCurrent(); if(!fx){ cv.classList.remove('on'); return; }
+    compose(clean.getContext('2d'), PW, PH, im, ov); applyLoop(cv, clean, t, dur, fx); cv.classList.add('on');
+  }
+  function previewLoop(im, ov, sec, done){   // short demo of the chosen loop animation
+    hide(); const fx = loopCurrent(); if(!fx) return;
+    const t0 = performance.now();
+    const step = now => {
+      const t = (now - t0) / 1000;
+      if(t >= sec){ hide(); if(done) done(); return; }
+      drawLoop(im, ov, t, sec);
+      pv = requestAnimationFrame(step);
+    };
+    pv = requestAnimationFrame(step);
+  }
+
+  const lpModal = $('lpModal'), lpEl = $('lpItems'), lpBtn = $('lpBtn');
+  const lpLabel = () => { const c = loopCurrent(); lpBtn.textContent = c ? '\uD83D\uDD01 ' + c.name : 'Choose Loop Animation'; };
+  const lpClose = () => { lpModal.hidden = true; };
+  function lpSelect(id){
+    lpId = id; try{ id ? localStorage.setItem('lpSel', id) : localStorage.removeItem('lpSel'); }catch(e){}
+    lpLabel(); lpClose(); Bus.emit('loop:changed', loopCurrent());
+  }
+  function lpOpen(){
+    lpEl.innerHTML = '';
+    const items = [{id:null, name:'None (off)', desc:'No loop animation'}].concat(lpList());
+    items.forEach(it => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'pi-opt' + ((it.id || null) === (lpId || null) ? ' sel' : '');
+      b.innerHTML = '<span class="pi-dot"></span><span><b></b><small></small></span>';
+      b.querySelector('b').textContent = it.name; b.querySelector('small').textContent = it.desc || '';
+      b.onclick = () => lpSelect(it.id || null); lpEl.appendChild(b);
+    });
+    if(!lpList().length){ const n = document.createElement('div'); n.className = 'dl-note'; n.textContent = 'loop.js not found. Keep it in the same folder as this html file.'; lpEl.appendChild(n); }
+    lpModal.hidden = false;
+  }
+  lpBtn.onclick = lpOpen; $('lpClose').onclick = lpClose;
+  lpModal.addEventListener('click', e => { if(e.target === lpModal) lpClose(); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !lpModal.hidden) lpClose(); });
+  lpLabel();
+
+  return {current, apply, draw, preview, hide, loopCurrent, applyLoop, drawLoop, previewLoop};
 })();
 
 /* ---------- Module: Player (meme clip + comments clip = one video) ---------- */
@@ -2372,9 +2440,9 @@ const Player = (() => {
     }
     if(my !== token) return; // a newer build started
     let t = 0; next.forEach(x => { x.start = t; t += x.dur; });
-    if(next.length && musDur > t + 0.01){   // video shorter than the music: the FIRST image comes back and stays on screen
-      const first = next[0];   // tail keeps showing the first image (Asset 1 meme) instead of the last one
-      next.push({name:first.name, short:first.short, cls:first.cls, img:first.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true, z0:first.z1, z1:first.z1});
+    if(next.length && musDur > t + 0.01){   // video shorter than the music: last image stays on screen
+      const last = next[next.length - 1];   // tail keeps showing the last image (meme / comment / reaction)
+      next.push({name:last.name, short:last.short, cls:last.cls, img:last.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true, z0:last.z1, z1:last.z1});
       t = musDur;
     }
     segs = next; total = t;
@@ -2435,12 +2503,15 @@ const Player = (() => {
   /* pattern intrupt in the preview: shown only during the first seconds of the video */
   function fxFrame(){
     raf = 0; const fx = FX.current(), t = aud.currentTime || 0;
+    const lseg = segs[idx];   // tail where the last image just stays -> loop animation (fitted to the tail length)
+    if(FX.loopCurrent() && lseg && lseg.gap){ FX.drawLoop(stage, overlay, t, lseg.dur); if(playing && !aud.paused) raf = requestAnimationFrame(fxFrame); return; }
     if(!fx || !segs.length || idx !== 0 || t >= fx.duration){ FX.hide(); return; }
     FX.draw(stage, overlay, t);
     if(playing && !aud.paused) raf = requestAnimationFrame(fxFrame);
   }
   function fxKick(){ if(!raf) raf = requestAnimationFrame(fxFrame); }
   Bus.on('fx:changed', () => { if(!playing) FX.preview(stage, overlay, fxKick); });
+  Bus.on('loop:changed', () => { if(!playing) FX.previewLoop(stage, overlay, 1.8, fxKick); });
 
   Bus.on('assets:changed', build);
   Bus.on('export:start', () => { aud.pause(); mus.pause(); setPlaying(false); });
@@ -2603,6 +2674,7 @@ const Exporter = (() => {
       const minTop = oy + oh + H * cssNum('--overlay-gap') / 100;
       const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
       const fx = FX.current(), fxc = fx ? Object.assign(document.createElement('canvas'), {width:W, height:H}) : null;
+      const lfx = FX.loopCurrent(), lfxc = lfx ? Object.assign(document.createElement('canvas'), {width:W, height:H}) : null;
       const g = canvas.getContext('2d', {alpha:false});
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       const drawSeg = (i, t) => {
@@ -2641,6 +2713,7 @@ const Exporter = (() => {
         if(si !== cur){ cur = si; key = true; drawSeg(si, t); } else if(moving) drawSeg(si, t);
         let src = canvas;
         if(fx && t < fx.duration){ FX.apply(fxc, canvas, t, fx); src = fxc; }
+        else if(lfx && list[si].gap){ FX.applyLoop(lfxc, canvas, t - list[si].start, list[si].dur, lfx); src = lfxc; }   // loop animation over the tail
         const frame = new VideoFrame(src, {timestamp:Math.round(i * 1e6 / fps), duration:Math.round(1e6 / fps)});
         venc.encode(frame, {keyFrame: key || i % (fps * 2) === 0});
         frame.close(); key = false;

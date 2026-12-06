@@ -2448,15 +2448,16 @@ const BlurBg = (() => {
 
 /* ---------- Module: Flash (white flash at the comments -> reaction cut; shared by preview + export) ---------- */
 const Flash = (() => {
-  // comments side: white ramps up to PEAK (80%) over IN seconds (last comments frame = PEAK); reaction side: stays at PEAK for HOLD seconds, then vanishes instantly
-  const IN = 0.2;       // seconds of ramp-up on the comments image before the cut
-  const HOLD = 0.1;     // seconds the white stays at PEAK on the reaction image (then gone instantly, no fade-out)
+  // 0.3 s window around the comments -> reaction cut: 0.1 s on the comments side + 0.2 s on the reaction side.
+  // The visible white builds on the reaction image: 0.4%, 3%, 10%, 24%, 46%, 80% (cubic ease-in over 6 frames), then it vanishes instantly.
+  const LEAD = 0.1;     // seconds of the window that sit on the comments side (before the cut; no white yet)
+  const REACT = 0.2;    // seconds on the reaction image: the white builds to PEAK over this time, last frame = PEAK, next frame = 0
   const PEAK = 0.8;     // max opacity of the white (0.8 = 80%)
+  const FPS = 30;
   const bounds = list => { const b = []; for(let i = 1; i < list.length; i++) if(list[i].cls === 'reaction' && !list[i].gap && list[i-1].cls === 'comments') b.push(list[i].start); return b; };
   const alpha = (t, b) => { for(const x of b){
-    if(t > x - 1e-6 && t < x + HOLD - 1e-6) return PEAK;                         // reaction: full white, then cut away
-    const u = x - t - 1/30;                                                      // comments: 0 on the last frame before the cut
-    if(u > -1e-6 && u < IN) return PEAK * (1 - Math.max(0, u) / IN);
+    const k = Math.floor((t - x) * FPS + 1e-6), n = Math.round(REACT * FPS);   // k = frame number after the cut (0 = first reaction frame)
+    if(k >= 0 && k < n){ const p = (k + 1) / n; return PEAK * p * p * p; }
   } return 0; };
   return {bounds, alpha};
 })();

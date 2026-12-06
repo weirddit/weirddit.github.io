@@ -2450,11 +2450,16 @@ const BlurBg = (() => {
 const Flash = (() => {
   // measured frame by frame from reference.mp4 (30 fps): white ramps up for ~6 frames to full white exactly at the cut,
   // then cuts instantly (no ramp-down). Peak = 100% white on the last frame before the comments -> reaction cut.
-  const HALF = 0.4;     // total flash length in seconds: ramps up over this time, then cuts instantly at the reaction
-  const PEAK = 1.0;     // opacity of the white at the cut
+  const IN = 0.2;       // seconds of white ramp-up on the comments side (last frame before the cut = 100% white)
+  const OUT = 0.2;      // seconds of white ramp-down on the reaction side (0 = vanish instantly at the cut)
+  const PEAK = 1.0;     // opacity of the white at the peak
   const bounds = list => { const b = []; for(let i = 1; i < list.length; i++) if(list[i].cls === 'reaction' && !list[i].gap && list[i-1].cls === 'comments') b.push(list[i].start); return b; };
-  // ramps up to full white on the last frame BEFORE the cut, then disappears instantly (reaction starts clean, no fade-out)
-  const alpha = (t, b) => { for(const x of b){ const u = x - t - 1/30; if(u > -1e-6 && u < HALF) return PEAK * (1 - Math.max(0, u) / HALF); } return 0; };
+  const alpha = (t, b) => { for(const x of b){
+    const u = x - t - 1/30;                                   // >= 0 -> before the cut (comments)
+    if(u > -1e-6 && u < IN) return PEAK * (1 - Math.max(0, u) / IN);
+    const v = t - x + 1/30;                                   // > 0 -> after the cut (reaction)
+    if(OUT > 0 && v > 0 && v < OUT) return PEAK * (1 - v / OUT);
+  } return 0; };
   return {bounds, alpha};
 })();
 

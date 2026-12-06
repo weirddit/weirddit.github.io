@@ -159,6 +159,7 @@
       cursor: pointer;
     }
     .save:hover { filter: brightness(1.1); }
+    .save:disabled { opacity: 0.6; cursor: progress; }
 
     /* image save hote waqt pencil/outline chhup jaate hain */
     body.capturing .pen { display: none !important; }
@@ -263,8 +264,46 @@
     });
 
     // ---- save as image ----
-    // Content ke right edge tak hi crop karta hai (khali jagah nahi chhodta)
-    function fitCommentWidth(c) {
+    // Live page ko bilkul touch nahi karte (pehle width/class badalte the, wahi
+    // unstability ki wajah thi). Comment ki clone copy offscreen stage me banti hai,
+    // wahin crop-fit hoti hai, aur wahi capture hoti hai.
+    var saving = false;
+
+    function nextFrames() {
+      return new Promise(function (r) {
+        requestAnimationFrame(function () { requestAnimationFrame(r); });
+      });
+    }
+
+    function waitImages(root) {
+      return Promise.all(Array.prototype.map.call(root.querySelectorAll('img'), function (img) {
+        return new Promise(function (res) {
+          if (img.complete) return res();
+          img.addEventListener('load', res, { once: true });
+          img.addEventListener('error', res, { once: true });
+          setTimeout(res, 3000);
+        });
+      }));
+    }
+
+    function waitFonts() {
+      var p = [];
+      try {
+        if (document.fonts) {
+          [400, 500, 600, 700].forEach(function (w) {
+            p.push(document.fonts.load(w + ' 20px "Noto Sans"'));
+          });
+          p.push(document.fonts.ready);
+        }
+      } catch (e) {}
+      return Promise.race([
+        Promise.all(p).catch(function () {}),
+        new Promise(function (r) { setTimeout(r, 3000); })
+      ]);
+    }
+
+    // Content ke right edge tak ki width (clone ke andar naap-te hain)
+    function measureFit(c) {
       var cr = c.getBoundingClientRect();
       var padR = parseFloat(getComputedStyle(c).paddingLeft) || 0;
       var max = 0;
@@ -277,43 +316,158 @@
       }
       addText(c.querySelector('.title'));
       c.querySelectorAll('.header > span').forEach(addText);
-      addText(document.getElementById('text'));
+      addText(c.querySelector('#text'));
       c.querySelectorAll('.actions .btn').forEach(function (b) {
         max = Math.max(max, b.getBoundingClientRect().right);
       });
-      return Math.ceil(max - cr.left + padR) + 2;
+      return { w: Math.ceil(max - cr.left + padR), padR: padR };
+    }
+
+    function buildStage() {
+      var src = document.getElementById('comment');
+      var srcW = src.getBoundingClientRect().width;
+      var stage = document.createElement('div');
+      stage.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:' + srcW + 'px;';
+      var c = src.cloneNode(true);
+      c.removeAttribute('id');
+      c.querySelectorAll('.pen').forEach(function (b) { b.remove(); });
+      c.querySelectorAll('[contenteditable]').forEach(function (e) {
+        e.removeAttribute('contenteditable');
+      });
+      stage.appendChild(c);
+      document.body.appendChild(stage);
+      return { stage: stage, c: c };
+    }
+
+    function fitStage(c) {
+      var m = measureFit(c);
+      var w = m.w + 4;
+      c.style.width = w + 'px';
+      c.style.maxWidth = w + 'px';
+      // agar text rewrap ho gaya ho (sub-pixel rounding) to thoda chaura karo
+      for (var i = 0; i < 6; i++) {
+        var again = measureFit(c);
+        if (again.w <= w) break;
+        w = again.w + 4;
+        c.style.width = w + 'px';
+        c.style.maxWidth = w + 'px';
+      }
+    }
+
+    // Canvas ko pixel-level par content ke edge tak kaat deta hai (chaaron taraf se).
+    // Horizontal line poori width tak hoti hai, isliye right edge nikalte waqt use ignore karte hain.
+    function trimCanvas(canvas, ignoreY0, ignoreY1) {
+      try {
+        var w = canvas.width, h = canvas.height;
+        var data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+        var br = data[0], bg = data[1], bb = data[2];
+        var TH = 8, minX = w, minY = h, maxX = -1, maxY = -1;
+        for (var y = 0; y < h; y++) {
+          var skip = (y >= ignoreY0 && y <= ignoreY1);
+          var row = y * w * 4;
+          for (var x = 0; x < w; x++) {
+            var i = row + x * 4;
+            var d = Math.abs(data[i] - br) + Math.abs(data[i + 1] - bg) + Math.abs(data[i + 2] - bb);
+            if (d > TH && data[i + 3] > 0) {
+              if (!skip) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < 0 || maxY < 0) return canvas;
+        var out = document.createElement('canvas');
+        out.width = maxX - minX + 1;
+        out.height = maxY - minY + 1;
+        out.getContext('2d').drawImage(canvas, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+        return out;
+      } catch (e) {
+        return canvas;
+      }
+    }
+
+    function renderOnce() {
+      var built = buildStage();
+      var stage = built.stage, c = built.c;
+      var lineTop = 0, lineBottom = 0, cssW = 1;
+      function cleanup() { if (stage.parentNode) stage.parentNode.removeChild(stage); }
+      return waitImages(stage)
+        .then(waitFonts)
+        .then(nextFrames)
+        .then(function () {
+          fitStage(c);
+          return nextFrames();
+        })
+        .then(function () {
+          var cr = c.getBoundingClientRect();
+          var lr = c.querySelector('.line').getBoundingClientRect();
+          lineTop = lr.top - cr.top;
+          lineBottom = lr.bottom - cr.top;
+          cssW = cr.width;
+          return html2canvas(c, {
+            backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+            scale: 3,
+            useCORS: true,
+            logging: false,
+            scrollX: 0,
+            scrollY: 0,
+            windowWidth: document.documentElement.clientWidth,
+            windowHeight: document.documentElement.clientHeight
+          });
+        })
+        .then(function (canvas) {
+          cleanup();
+          if (!canvas || !canvas.width || !canvas.height) throw new Error('empty canvas');
+          var k = canvas.width / cssW;
+          return trimCanvas(canvas, Math.floor(lineTop * k) - 1, Math.ceil(lineBottom * k) + 1);
+        }, function (err) { cleanup(); throw err; });
+    }
+
+    function canvasToBlob(canvas) {
+      return new Promise(function (resolve, reject) {
+        try {
+          canvas.toBlob(function (blob) {
+            if (blob) return resolve(blob);
+            try {
+              var d = canvas.toDataURL('image/png').split(',')[1];
+              var bin = atob(d), arr = new Uint8Array(bin.length);
+              for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+              resolve(new Blob([arr], { type: 'image/png' }));
+            } catch (e) { reject(e); }
+          }, 'image/png');
+        } catch (e) { reject(e); }
+      });
+    }
+
+    function download(blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'comment.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
     }
 
     document.getElementById('save').addEventListener('click', function () {
-      if (document.activeElement) document.activeElement.blur();
-      document.body.classList.add('capturing');
-      var c = document.getElementById('comment');
-      var oldW = c.style.width, oldMax = c.style.maxWidth;
-      var w = fitCommentWidth(c);
-      c.style.width = w + 'px';
-      c.style.maxWidth = w + 'px';
-      function restore() {
-        c.style.width = oldW;
-        c.style.maxWidth = oldMax;
-        document.body.classList.remove('capturing');
+      if (saving) return;
+      if (typeof html2canvas === 'undefined') {
+        alert('html2canvas load nahi hua (internet/CDN problem). Page refresh karke dobara try karo.');
+        return;
       }
-      html2canvas(c, {
-        backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
-        scale: 3
-      }).then(function (canvas) {
-        canvas.toBlob(function (blob) {
-          restore();
-          if (!blob) { alert('Image save nahi ho payi. Avatar par click karke picture dobara chuno.'); return; }
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = 'comment.png';
-          a.click();
-          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-        }, 'image/png');
-      }).catch(function () {
-        restore();
-        alert('Image save nahi ho payi. Internet check karo aur avatar par click karke picture dobara chuno.');
-      });
+      saving = true;
+      var btn = this;
+      btn.disabled = true;
+      if (document.activeElement) document.activeElement.blur();
+
+      // pehli koshish fail ho to ek baar apne aap dobara try karta hai
+      renderOnce()
+        .catch(function () { return nextFrames().then(renderOnce); })
+        .then(canvasToBlob)
+        .then(download)
+        .catch(function () {
+          alert('Image save nahi ho payi. Internet check karo, phir dobara Save dabao.');
+        })
+        .then(function () { saving = false; btn.disabled = false; });
     });
   </script>
 

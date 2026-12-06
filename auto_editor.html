@@ -2412,7 +2412,7 @@ const FX = (() => {
   return {current, apply, draw, preview, hide, loopCurrent, applyLoop, drawLoop, previewLoop};
 })();
 
-/* ---------- Module: SmartBg (picks background colors from the meme image) ---------- */
+/* ---------- Module: SmartBg (picks background colors from the meme image: true dominant colour clustering) ---------- */
 const SmartBg = (() => {
   const cache = new Map();
   const toHsl = (r, g, b) => {
@@ -2428,28 +2428,55 @@ const SmartBg = (() => {
   };
   const css = (h, s, l) => 'hsl(' + Math.round(h) + ',' + Math.round(s * 100) + '%,' + Math.round(l * 100) + '%)';
   const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
-  function pick(im){
-    const N = 32, c = document.createElement('canvas'); c.width = c.height = N;
-    const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(im, 0, 0, N, N);
-    const d = x.getImageData(0, 0, N, N).data, bk = new Map();
+  /* analyze(): pure function on RGBA pixel data -> [topColor, bottomColor].
+     1) quantize every pixel into a 4-bit RGB histogram (true colour, not hue buckets)
+     2) greedily merge near-identical shades into clusters -> real "most used colours" by pixel share
+     3) neutrals (white/black/grey) are only used when the image has no meaningful colour
+     4) tone the winner so it always looks good behind the comment card (never glaring white / pure black / muddy) */
+  const rgb2 = (c, d) => { const x = c[0] - d[0], y = c[1] - d[1], z = c[2] - d[2]; return Math.sqrt(2 * x * x + 4 * y * y + 3 * z * z); };   // perceptual-ish distance
+  const isNeutral = c => c.s < .16 || c.l > .93 || c.l < .07;
+  function analyze(d){
+    const hist = new Map(); let total = 0;
     for(let i = 0; i < d.length; i += 4){
       if(d[i + 3] < 128) continue;
-      const [h, s, l] = toHsl(d[i], d[i + 1], d[i + 2]);
-      const key = Math.floor(h / 30) + '_' + (s > .2 ? 1 : 0) + '_' + (l < .25 ? 0 : l > .8 ? 2 : 1);
-      const b = bk.get(key) || {n:0, h:0, hx:0, hy:0, s:0, l:0};
-      b.n++; b.s += s; b.l += l; b.hx += Math.cos(h * Math.PI / 180); b.hy += Math.sin(h * Math.PI / 180);
-      bk.set(key, b);
+      const r = d[i], g = d[i + 1], b = d[i + 2], k = (r >> 4) << 8 | (g >> 4) << 4 | (b >> 4);
+      const e = hist.get(k) || {n:0, r:0, g:0, b:0}; e.n++; e.r += r; e.g += g; e.b += b; hist.set(k, e); total++;
     }
-    const list = [...bk.values()].map(b => ({
-      n:b.n, s:b.s / b.n, l:b.l / b.n,
-      h:(Math.atan2(b.hy, b.hx) * 180 / Math.PI + 360) % 360
-    })).map(b => Object.assign(b, {score:b.n * (0.3 + b.s)})).sort((a, b) => b.score - a.score);
-    if(!list.length) return ['#14161c', '#07080b'];
-    const a = list[0], b = list.find(o => o !== a && o.s > .2 && hueDist(o.h, a.h) > 25) || null;
-    const sa = Math.min(.75, Math.max(.35, a.s));
-    const c1 = css(a.h, sa, .34);
-    const c2 = b ? css(b.h, Math.min(.75, Math.max(.35, b.s)), .16) : css(a.h, sa, .12);
-    return [c1, c2];
+    if(!total) return ['#14161c', '#07080b'];
+    const bins = [...hist.values()].map(e => ({n:e.n, rgb:[e.r / e.n, e.g / e.n, e.b / e.n]})).sort((a, b) => b.n - a.n);
+    const clusters = [];
+    for(const bn of bins){                       // greedy clustering: biggest bin first, absorbs similar shades
+      let c = null, best = 60;
+      for(const k of clusters){ const dist = rgb2(k.rgb, bn.rgb); if(dist < best){ best = dist; c = k; } }
+      if(c){ const n = c.n + bn.n; c.rgb = c.rgb.map((v, j) => (v * c.n + bn.rgb[j] * bn.n) / n); c.n = n; }
+      else clusters.push({n:bn.n, rgb:bn.rgb.slice()});
+    }
+    clusters.forEach(c => { const [h, s, l] = toHsl(c.rgb[0], c.rgb[1], c.rgb[2]); c.h = h; c.s = s; c.l = l; c.share = c.n / total; });
+    clusters.sort((a, b) => b.n - a.n);
+    const chroma = clusters.filter(c => !isNeutral(c));
+    const lead = clusters[0];
+    let A;
+    if(!isNeutral(lead)) A = lead;                                                   // dominant colour is a real colour -> use it
+    else if(chroma.length && chroma[0].share >= .10) A = chroma[0];                  // neutral-heavy meme but with a clear accent colour
+    else A = null;                                                                    // black/white/grey meme
+
+    if(!A){                                                                           // neutral meme: elegant charcoal that follows the image brightness
+      const base = lead.l, hh = chroma.length ? chroma[0].h : 225;
+      const l1 = .16 + Math.min(1, Math.max(0, base)) * .12;
+      return [css(hh, .10, l1), css(hh, .12, Math.max(.05, l1 - .10))];
+    }
+    // second colour: a different, sizeable colour; otherwise the same hue pushed darker
+    const B = chroma.find(c => c !== A && c.share >= .05 && (hueDist(c.h, A.h) > 28 || Math.abs(c.l - A.l) > .25)) || null;
+    const tone = (c, lo, hi) => css(c.h, Math.min(.85, Math.max(.32, c.s)), Math.min(hi, Math.max(lo, c.l)));
+    const top = tone(A, .30, .52);
+    const bot = B ? tone(B, .13, .24) : css(A.h, Math.min(.8, Math.max(.3, A.s)), Math.max(.09, Math.min(.2, A.l * .42)));
+    return [top, bot];
+  }
+  function pick(im){
+    const N = 64, c = document.createElement('canvas'); c.width = c.height = N;
+    const x = c.getContext('2d', {willReadFrequently:true});
+    x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, N, N);
+    return analyze(x.getImageData(0, 0, N, N).data);
   }
   return {
     get(url){

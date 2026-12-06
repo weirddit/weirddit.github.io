@@ -2452,7 +2452,8 @@ const Flash = (() => {
   const FADE = 0.7;     // seconds AFTER the reaction image starts: it fades out slowly to nothing
   const ALPHA = 0.8;    // "20% transparent" = 80% opaque white
   const bounds = list => { const b = []; for(let i = 1; i < list.length; i++) if(list[i].cls === 'reaction' && !list[i].gap && list[i-1].cls === 'comments') b.push(list[i].start); return b; };
-  const alpha = (t, b) => { for(const x of b){ const d = t - x; if(d >= -PRE && d < FADE) return d <= 0 ? ALPHA : ALPHA * (1 - d / FADE); } return 0; };
+  const CUT = 0.33;     // as soon as the fade reaches 33% the flash disappears at once (no waiting for 0%)
+  const alpha = (t, b) => { for(const x of b){ const d = t - x; if(d >= -PRE && d < FADE){ const a = d <= 0 ? ALPHA : ALPHA * (1 - d / FADE); return a > CUT ? a : 0; } } return 0; };
   return {bounds, alpha};
 })();
 

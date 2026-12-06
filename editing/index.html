@@ -2448,10 +2448,10 @@ const BlurBg = (() => {
 
 /* ---------- Module: Flash (white flash at the comments -> reaction cut; shared by preview + export) ---------- */
 const Flash = (() => {
-  // comments side: white ramps up to 100% over IN seconds (last comments frame = 100%); reaction side: stays 100% for HOLD seconds, then vanishes instantly
+  // comments side: white ramps up to PEAK (80%) over IN seconds (last comments frame = PEAK); reaction side: stays at PEAK for HOLD seconds, then vanishes instantly
   const IN = 0.2;       // seconds of ramp-up on the comments image before the cut
-  const HOLD = 0.2;     // seconds the white stays at 100% on the reaction image (then gone instantly, no fade-out)
-  const PEAK = 1.0;     // opacity of the white at the peak
+  const HOLD = 0.2;     // seconds the white stays at PEAK on the reaction image (then gone instantly, no fade-out)
+  const PEAK = 0.8;     // max opacity of the white (0.8 = 80%)
   const bounds = list => { const b = []; for(let i = 1; i < list.length; i++) if(list[i].cls === 'reaction' && !list[i].gap && list[i-1].cls === 'comments') b.push(list[i].start); return b; };
   const alpha = (t, b) => { for(const x of b){
     if(t > x - 1e-6 && t < x + HOLD - 1e-6) return PEAK;                         // reaction: full white, then cut away

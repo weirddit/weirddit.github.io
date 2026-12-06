@@ -2449,11 +2449,12 @@ const BlurBg = (() => {
 /* ---------- Module: Flash (white flash at the comments -> reaction cut; shared by preview + export) ---------- */
 const Flash = (() => {
   // measured frame by frame from reference.mp4 (30 fps): white ramps up for ~6 frames to full white exactly at the cut,
-  // then ramps down for ~6 frames. Total ~0.4 s, peak = 100% white at the comments -> reaction cut.
+  // then cuts instantly (no ramp-down). Peak = 100% white on the last frame before the comments -> reaction cut.
   const HALF = 0.2;     // seconds on each side of the cut (ramp up before, ramp down after)
   const PEAK = 1.0;     // opacity of the white at the cut
   const bounds = list => { const b = []; for(let i = 1; i < list.length; i++) if(list[i].cls === 'reaction' && !list[i].gap && list[i-1].cls === 'comments') b.push(list[i].start); return b; };
-  const alpha = (t, b) => { for(const x of b){ const d = Math.abs(t - x + 1/60); if(d < HALF) return PEAK * (1 - d / HALF); } return 0; };
+  // ramps up to full white on the last frame BEFORE the cut, then disappears instantly (reaction starts clean, no fade-out)
+  const alpha = (t, b) => { for(const x of b){ const u = x - t - 1/30; if(u > -1e-6 && u < HALF) return PEAK * (1 - Math.max(0, u) / HALF); } return 0; };
   return {bounds, alpha};
 })();
 

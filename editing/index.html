@@ -2889,7 +2889,7 @@ const Exporter = (() => {
       venc = new VideoEncoder({output:(c, m) => muxer.addVideoChunk(c, m), error:e => { fatal = e; }});
       venc.configure(vcfg);
       const nFrames = Math.ceil(total * fps);
-      let cur = -1, key = true, wasFlash = false, afterFlash = 0;
+      let cur = -1, key = true;
       for(let i = 0; i < nFrames; i++){
         if(fatal) throw fatal;
         const t = i / fps;
@@ -2901,11 +2901,9 @@ const Exporter = (() => {
         if(fx && t < fx.duration){ FX.apply(fxc, canvas, t, fx); src = fxc; }
         else if(lfx && list[si].gap){ FX.applyLoop(lfxc, canvas, t - list[si].start, list[si].dur, lfx); src = lfxc; }   // loop animation over the tail
         if(flc){ const fa = Flash.alpha(t, fb);
-          if((fa > 0) !== wasFlash){ key = true; if(wasFlash) afterFlash = 5; }   // flash starts/ends = hard scene cut -> keyframe (no blocky pixels)
-          wasFlash = fa > 0;
           if(fa > 0){ fg.globalAlpha = 1; fg.drawImage(src, 0, 0); fg.globalAlpha = fa; fg.fillStyle = '#fff'; fg.fillRect(0, 0, W, H); fg.globalAlpha = 1; src = flc; } }   // white flash at comments -> reaction
         const frame = new VideoFrame(src, {timestamp:Math.round(i * 1e6 / fps), duration:Math.round(1e6 / fps)});
-        venc.encode(frame, {keyFrame: key || afterFlash > 0 || i % (fps * 2) === 0}); if(afterFlash > 0) afterFlash--;   // a few keyframes right after the flash so the image is sharp at once
+        venc.encode(frame, {keyFrame: key || i % (fps * 2) === 0});
         frame.close(); key = false;
         while(venc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 4));
         if(i % 10 === 0){ progress(0.05 + 0.8 * (i / nFrames)); await tick(); }

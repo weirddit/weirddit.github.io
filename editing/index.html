@@ -2448,16 +2448,18 @@ const BlurBg = (() => {
 
 /* ---------- Module: Flash (white flash at the comments -> reaction cut; shared by preview + export) ---------- */
 const Flash = (() => {
-  // 0.3 s window around the comments -> reaction cut: 0.1 s on the comments side + 0.2 s on the reaction side.
-  // The visible white builds on the reaction image: 0.4%, 3%, 10%, 24%, 46%, 80% (cubic ease-in over 6 frames), then it vanishes instantly.
-  const LEAD = 0.1;     // seconds of the window that sit on the comments side (before the cut; no white yet)
-  const REACT = 0.2;    // seconds on the reaction image: the white builds to PEAK over this time, last frame = PEAK, next frame = 0
-  const PEAK = 0.8;     // max opacity of the white (0.8 = 80%)
+  // 0.4 s flash around the comments -> reaction cut: 0.2 s on the comments image (white builds 0 -> MID) + 0.2 s on the reaction image (MID -> PEAK),
+  // last reaction frame = PEAK, next frame = 0 (vanishes instantly, no fade-out)
+  const IN = 0.2;       // seconds on the comments image before the cut: white builds from 0 up to MID
+  const OUT = 0.2;      // seconds on the reaction image: white builds from MID up to PEAK, then gone
+  const MID = 0.4;      // opacity of the white at the cut (end of the comments side)
+  const PEAK = 0.8;     // max opacity of the white (last reaction frame)
   const FPS = 30;
   const bounds = list => { const b = []; for(let i = 1; i < list.length; i++) if(list[i].cls === 'reaction' && !list[i].gap && list[i-1].cls === 'comments') b.push(list[i].start); return b; };
   const alpha = (t, b) => { for(const x of b){
-    const k = Math.floor((t - x) * FPS + 1e-6), n = Math.round(REACT * FPS);   // k = frame number after the cut (0 = first reaction frame)
-    if(k >= 0 && k < n){ const p = (k + 1) / n; return PEAK * p * p * p; }
+    const k = Math.floor((t - x) * FPS + 1e-6), nI = Math.round(IN * FPS), nO = Math.round(OUT * FPS);   // k = frame number relative to the cut (0 = first reaction frame)
+    if(k < 0 && k >= -nI) return MID * (k + nI + 1) / nI;                       // comments: 0 -> MID (last comments frame = MID)
+    if(k >= 0 && k < nO) return MID + (PEAK - MID) * (k + 1) / nO;              // reaction: MID -> PEAK (last frame = PEAK), then 0
   } return 0; };
   return {bounds, alpha};
 })();

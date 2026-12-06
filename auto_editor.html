@@ -2538,8 +2538,8 @@ const Player = (() => {
         const d = await getDur(au);
         if(d > 0){
           const seg = {name:'Asset ' + (n+1) + ' \u00b7 ' + sec.name, short:'#' + (n+1) + ' ' + sec.name, cls:sec.cls, img:im.url, audio:au.url, dur:d, z0:1, z1:1};
-          if(sec.cls === 'meme'){   // 7.5% smaller <-> fit to screen, spread evenly over the whole meme audio
-            seg.z0 = 0.925; seg.z1 = 1;   // always zoom in: smaller -> fit to screen
+          if(sec.cls === 'meme'){   // 10% smaller <-> fit to screen, spread evenly over the whole meme audio
+            seg.z0 = 0.90; seg.z1 = 1;   // always zoom in: smaller -> fit to screen
           }
           if(sec.cls === 'comments' && sets[n].files.memeImage) { seg.img2 = sets[n].files.memeImage.url; seg.bgImg = seg.img2; }   // meme image sits right above the comment image
           next.push(seg);

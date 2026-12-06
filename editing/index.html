@@ -2449,7 +2449,7 @@ const BlurBg = (() => {
 /* ---------- Module: Flash (white flash at the comments -> reaction cut; shared by preview + export) ---------- */
 const Flash = (() => {
   const PRE = 0.12;     // seconds BEFORE the comments image ends: the flash appears suddenly here
-  const FADE = 0.7;     // seconds AFTER the reaction image starts: it fades out slowly to nothing
+  const FADE = 0.35;    // seconds AFTER the reaction image starts: it fades out slowly to nothing
   const ALPHA = 0.8;    // "20% transparent" = 80% opaque white
   const bounds = list => { const b = []; for(let i = 1; i < list.length; i++) if(list[i].cls === 'reaction' && !list[i].gap && list[i-1].cls === 'comments') b.push(list[i].start); return b; };
   const CUT = 0.33;     // as soon as the fade reaches 33% the flash disappears at once (no waiting for 0%)

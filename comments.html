@@ -268,9 +268,8 @@
     // unstability ki wajah thi). Comment ki clone copy offscreen stage me banti hai,
     // wahin crop-fit hoti hai, aur wahi capture hoti hai.
     var saving = false;
-    // Save hui image me thoda sa space (CSS px me). Sirf top aur right; left/bottom 0 rahenge.
-    var PAD_TOP = 4;
-    var PAD_RIGHT = 4;
+    // Top space = "Comments" text aur line ke beech ka gap; right space = "Reply" text ki lambai.
+    // Dono image se hi measure hote hain, fixed number nahi.
 
     function nextFrames() {
       return new Promise(function (r) {
@@ -359,7 +358,7 @@
 
     // Canvas ko pixel-level par content ke edge tak kaat deta hai (chaaron taraf se).
     // Horizontal line poori width tak hoti hai, isliye right edge nikalte waqt use ignore karte hain.
-    function trimCanvas(canvas, ignoreY0, ignoreY1, k) {
+    function trimCanvas(canvas, ignoreY0, ignoreY1, k, replyCss) {
       try {
         var w = canvas.width, h = canvas.height;
         var data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
@@ -380,7 +379,28 @@
         }
         if (maxX < 0 || maxY < 0) return canvas;
         var cw = maxX - minX + 1, ch = maxY - minY + 1;
-        var padT = Math.round(PAD_TOP * k), padR = Math.round(PAD_RIGHT * k);
+        // title text ka neeche ka kinara (line se pehle ka aakhri content row)
+        var titleBottom = -1;
+        for (var yy = Math.max(0, ignoreY0 - 1); yy >= 0 && titleBottom < 0; yy--) {
+          var rw = yy * w * 4;
+          for (var xx = 0; xx < w; xx++) {
+            var j = rw + xx * 4;
+            if (Math.abs(data[j] - br) + Math.abs(data[j + 1] - bg) + Math.abs(data[j + 2] - bb) > TH) { titleBottom = yy; break; }
+          }
+        }
+        // line ka pehla row
+        var lineStart = ignoreY0 + 1;
+        for (var ly = Math.max(0, ignoreY0); ly <= ignoreY1 && ly < h; ly++) {
+          var lw = ly * w * 4, hit = false;
+          for (var lx = 0; lx < w; lx += 2) {
+            var q = lw + lx * 4;
+            if (Math.abs(data[q] - br) + Math.abs(data[q + 1] - bg) + Math.abs(data[q + 2] - bb) > TH) { hit = true; break; }
+          }
+          if (hit) { lineStart = ly; break; }
+        }
+        var gapPx = titleBottom >= 0 ? Math.max(0, lineStart - titleBottom - 1) : 0;
+        var padT = gapPx;
+        var padR = Math.round(replyCss * k);
         var out = document.createElement('canvas');
         out.width = cw + padR;
         out.height = ch + padT;
@@ -397,7 +417,7 @@
     function renderOnce() {
       var built = buildStage();
       var stage = built.stage, c = built.c;
-      var lineTop = 0, lineBottom = 0, cssW = 1;
+      var lineTop = 0, lineBottom = 0, cssW = 1, replyCss = 0;
       function cleanup() { if (stage.parentNode) stage.parentNode.removeChild(stage); }
       return waitImages(stage)
         .then(waitFonts)
@@ -412,6 +432,8 @@
           lineTop = lr.top - cr.top;
           lineBottom = lr.bottom - cr.top;
           cssW = cr.width;
+          var rs = c.querySelector('.reply span');
+          replyCss = rs ? rs.getBoundingClientRect().width : 0;
           return html2canvas(c, {
             backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
             scale: 3,
@@ -427,7 +449,7 @@
           cleanup();
           if (!canvas || !canvas.width || !canvas.height) throw new Error('empty canvas');
           var k = canvas.width / cssW;
-          return trimCanvas(canvas, Math.floor(lineTop * k) - 1, Math.ceil(lineBottom * k) + 1, k);
+          return trimCanvas(canvas, Math.floor(lineTop * k) - 1, Math.ceil(lineBottom * k) + 1, k, replyCss);
         }, function (err) { cleanup(); throw err; });
     }
 

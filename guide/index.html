@@ -30,6 +30,9 @@
       --color-claude-dark: #c4643f;
       --color-goofy: #7cc540;        /* Goofy ki cap ka green */
       --color-goofy-dark: #66ab30;
+      --color-mickey: #fe1737;       /* Mickey logo ka red */
+      --color-mickey-dark: #d90f2d;
+      --brand-img-width-wide: 112px; /* chauda (landscape) logo ke liye */
       --color-black: #0f0f0f;
       --color-purple: #6d28d9;
       --radius: 16px;
@@ -133,12 +136,18 @@
       display: block;
     }
 
+    .step__brand-img--wide { width: var(--brand-img-width-wide); }
+
     .btn.btn--dark { background: var(--color-black); }
     .btn.btn--dark:hover { background: #333; }
 
     /* Goofy step: cap jaisa green (bright green par dark text zyada readable hai) */
     .btn.btn--goofy { background: var(--color-goofy); color: var(--color-black); }
     .btn.btn--goofy:hover { background: var(--color-goofy-dark); }
+
+    /* Mickey step: logo jaisa red */
+    .btn.btn--mickey { background: var(--color-mickey); }
+    .btn.btn--mickey:hover { background: var(--color-mickey-dark); }
 
     /* Claude step: Claude logo jaisa coral */
     .btn.btn--claude { background: var(--color-claude); }
@@ -531,6 +540,18 @@
       </div>
 
       <a class="btn btn--dark" href="https://weirddit.github.io/comments/" target="_blank" rel="noopener noreferrer">Open Tool</a>
+    </section>
+
+    <!-- Step 8: TTS Audio (Mickey Mouse) -->
+    <section class="step" aria-labelledby="step-8-title">
+      <h2 class="step__title" id="step-8-title">Step 8</h2>
+
+      <div class="step__brand">
+        <img class="step__brand-img step__brand-img--wide" src="../assets/mickey-mouse.png" alt="Mickey Mouse">
+        <p class="step__brand-name">TTS Audio : Micky Mouse</p>
+      </div>
+
+      <a class="btn btn--mickey" href="https://fish.audio/" target="_blank" rel="noopener noreferrer">Open Tool</a>
     </section>
 
   </main>

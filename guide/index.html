@@ -1,1 +1,83 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shorts Channel</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* ===== Design tokens (light theme) =====
+       Saare colors, sizes aur spacing yahin se change honge. */
+    :root {
+      color-scheme: light;
 
+      --color-bg: #ffffff;
+      --color-surface: #f7f7f8;
+      --color-text: #0f0f0f;
+      --color-text-muted: #606060;
+      --color-border: #e5e5e5;
+
+      --font-base: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+
+      --avatar-size: 48px;
+      --shorts-logo-height: 40px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-base);
+      line-height: 1.5;
+    }
+
+    /* ===== Header ===== */
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-md);
+      padding: var(--space-lg) var(--space-md);
+    }
+
+    .site-header__avatar {
+      width: var(--avatar-size);
+      height: var(--avatar-size);
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .site-header__logo {
+      height: var(--shorts-logo-height);
+      width: auto;
+      display: block;
+    }
+
+    @media (max-width: 480px) {
+      :root {
+        --avatar-size: 40px;
+        --shorts-logo-height: 34px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <img class="site-header__avatar" src="../assets/avatar.png" alt="Channel logo">
+    <img class="site-header__logo" src="../assets/shorts-logo.png" alt="YouTube Shorts">
+  </header>
+
+  <main>
+    <!-- Aage ka design yahan aayega -->
+  </main>
+
+</body>
+</html>

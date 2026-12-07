@@ -26,6 +26,10 @@
 
       --color-pinterest: #e60023;
       --color-pinterest-dark: #ad081b;
+      --color-purple: #6d28d9;
+      --color-purple-dark: #4c1d95;
+      --color-purple-soft: #f3ecff;
+      --color-purple-border: #d9c8fb;
       --radius: 16px;
       --brand-icon-size: 56px;
 
@@ -148,6 +152,22 @@
       outline-offset: 2px;
     }
 
+    /* ===== Info list (Step 4) ===== */
+    .step__text { min-width: 0; }
+
+    .info {
+      margin: var(--space-sm) 0 0;
+      padding: 12px var(--space-md);
+      list-style: none;
+      background: var(--color-purple-soft);
+      border: 1px solid var(--color-purple-border);
+      border-radius: 12px;
+      color: var(--color-purple);
+      font-size: 0.9375rem;
+      text-align: left;
+    }
+    .info__label { font-weight: 700; color: var(--color-purple-dark); }
+
     /* ===== Code block (Step 2) ===== */
     .step--code { flex-wrap: wrap; }
 
@@ -188,6 +208,7 @@
         justify-content: center;
       }
       .step__brand { flex-direction: column; }
+      .step__text { width: 100%; }
       .btn { width: 100%; }
     }
 
@@ -371,6 +392,23 @@
       <div class="step__brand">
         <svg class="step__brand-icon" aria-hidden="true"><use href="#icon-pinterest"></use></svg>
         <p class="step__brand-name">Search for Memes</p>
+      </div>
+    </section>
+
+    <!-- Step 4: Pick 4 Memes -->
+    <section class="step" aria-labelledby="step-4-title">
+      <h2 class="step__title" id="step-4-title">Step 4</h2>
+
+      <div class="step__brand">
+        <svg class="step__brand-icon" aria-hidden="true"><use href="#icon-pinterest"></use></svg>
+        <div class="step__text">
+          <p class="step__brand-name">Pick 4 Memes</p>
+          <ul class="info">
+            <li><span class="info__label">Country</span> : United States</li>
+            <li><span class="info__label">Age Group</span> : 25-44 Years</li>
+            <li><span class="info__label">Gender</span> : Both (neutral)</li>
+          </ul>
+        </div>
       </div>
     </section>
 

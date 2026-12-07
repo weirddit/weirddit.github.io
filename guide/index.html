@@ -17,6 +17,7 @@
       --color-text-muted: #606060;
       --color-border: #e5e5e5;
 
+      --font-mono: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
       --font-base: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
 
       --space-sm: 8px;
@@ -145,6 +146,31 @@
       outline-offset: 2px;
     }
 
+    /* ===== Code block (Step 2) ===== */
+    .step--code { flex-wrap: wrap; }
+
+    .step__code {
+      flex: 1 1 100%;
+      margin: 0;
+      padding: var(--space-md);
+      max-height: 360px;
+      overflow: auto;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      tab-size: 2;
+      white-space: pre;
+    }
+    .step__code:focus-visible {
+      outline: 3px solid var(--color-text);
+      outline-offset: 2px;
+    }
+
+    button.btn { border: 0; cursor: pointer; }
+
     @media (max-width: 560px) {
       .step {
         flex-direction: column;
@@ -197,9 +223,146 @@
       <a class="btn" href="https://pinterest.com" target="_blank" rel="noopener noreferrer">Open Pinterest</a>
     </section>
 
-    <!-- Step 2: Search for Memes -->
-    <section class="step" aria-labelledby="step-2-title">
+    <!-- Step 2: JavaScript -->
+    <section class="step step--code" aria-labelledby="step-2-title">
       <h2 class="step__title" id="step-2-title">Step 2</h2>
+
+      <div class="step__brand">
+        <svg class="step__brand-icon" aria-hidden="true"><use href="#icon-pinterest"></use></svg>
+        <p class="step__brand-name">JavaScript</p>
+      </div>
+
+      <button class="btn" type="button" data-copy-target="pin-script" aria-live="polite">Copy code</button>
+
+      <pre class="step__code" tabindex="0" aria-label="JavaScript code"><code id="pin-script">(() =&gt; {
+  if (window.__pinStop) window.__pinStop();
+
+  const LIMIT = 1000;
+  const stats = new Map();      // pinId -&gt; likes
+  const noLike = new Map();     // debug ke liye
+  const hidden = new Set();     // jo elements hide kiye
+  let stopped = false, raf = 0;
+
+  function grab(o, depth = 0) {
+    if (!o || typeof o !== "object" || depth &gt; 14) return;
+    if (Array.isArray(o)) { for (const x of o) grab(x, depth + 1); return; }
+    if (o.id &amp;&amp; /^\d+$/.test(String(o.id)) &amp;&amp;
+        (o.aggregated_pin_data || o.reaction_counts || o.like_count !== undefined ||
+         o.repin_count !== undefined || o.images)) {
+      const id = String(o.id);
+      const rc = o.reaction_counts || o.aggregated_pin_data?.reaction_counts;
+      let likes = null;
+      if (rc &amp;&amp; typeof rc === "object")
+        likes = Object.values(rc).reduce((a, b) =&gt; a + (Number(b) || 0), 0);
+      else if (typeof o.like_count === "number") likes = o.like_count;
+      if (likes !== null) { stats.set(id, likes); noLike.delete(id); }
+      else if (!stats.has(id) &amp;&amp; noLike.size &lt; 200) noLike.set(id, o);
+    }
+    for (const k in o) {
+      const v = o[k];
+      if (v &amp;&amp; typeof v === "object") grab(v, depth + 1);
+    }
+  }
+
+  document.querySelectorAll('script[type="application/json"]').forEach(s =&gt; {
+    try { grab(JSON.parse(s.textContent)); } catch {}
+  });
+
+  const origJson = Response.prototype.json;
+  Response.prototype.json = function (...a) {
+    return origJson.apply(this, a).then(j =&gt; {
+      try { grab(j); schedule(); } catch {}
+      return j;
+    });
+  };
+
+  const origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function (...a) {
+    this.addEventListener("load", () =&gt; {
+      try {
+        if (this.responseType === "" || this.responseType === "text") {
+          grab(JSON.parse(this.responseText)); schedule();
+        } else if (this.responseType === "json" &amp;&amp; this.response) {
+          grab(this.response); schedule();
+        }
+      } catch {}
+    });
+    return origSend.apply(this, a);
+  };
+
+  function badge(el, text) {
+    let b = el.querySelector(":scope &gt; .__pinstat");
+    if (!b) {
+      b = document.createElement("div");
+      b.className = "__pinstat";
+      b.style.cssText =
+        "font:600 12px sans-serif;color:#fff;background:#000;" +
+        "padding:2px 8px;border-radius:10px;margin:4px 0;display:inline-block;" +
+        "position:relative;z-index:3;border:1px solid #fff3";
+      el.appendChild(b);
+    }
+    if (b.textContent !== text) b.textContent = text;
+  }
+
+  function scan() {
+    raf = 0;
+    if (stopped) return;
+    document.querySelectorAll('a[href*="/pin/"]').forEach(a =&gt; {
+      const m = a.getAttribute("href").match(/\/pin\/(\d+)/);
+      if (!m) return;
+      const el = a.closest('[data-test-id="pin"]') || a.parentElement;
+      if (!el) return;
+      // poora grid item hide karo (sirf andar ka hissa nahi)
+      const target = a.closest('[data-grid-item]') ||
+                     a.closest('[role="listitem"]') || el;
+      const likes = stats.has(m[1]) ? stats.get(m[1]) : null;
+      if (typeof likes === "number" &amp;&amp; likes &lt; LIMIT) {
+        if (target.style.display !== "none") {
+          target.style.display = "none";
+          hidden.add(target);
+        }
+      } else {
+        if (target.style.display === "none" &amp;&amp; hidden.has(target)) {
+          target.style.display = "";
+          hidden.delete(target);
+        }
+        badge(el, `❤️ ${likes ?? "?"}`);
+      }
+    });
+  }
+  function schedule() { if (!raf) raf = requestAnimationFrame(scan); }
+
+  const mo = new MutationObserver(schedule);
+  mo.observe(document.body, { childList: true, subtree: true });
+
+  window.__pinDebug = () =&gt; {
+    console.log("Likes mile:", stats.size, "| bina likes ke pins:", noLike.size,
+      "| hide kiye:", hidden.size);
+    const first = [...noLike.values()][0];
+    if (first) {
+      console.log("Bina-likes pin ki keys:", Object.keys(first));
+      console.log("Poora object:", first);
+    }
+  };
+
+  window.__pinStop = () =&gt; {
+    stopped = true; mo.disconnect(); cancelAnimationFrame(raf);
+    Response.prototype.json = origJson;
+    XMLHttpRequest.prototype.send = origSend;
+    hidden.forEach(t =&gt; { t.style.display = ""; });
+    document.querySelectorAll(".__pinstat").forEach(b =&gt; b.remove());
+    delete window.__pinStop; delete window.__pinDebug;
+    console.log("Band ✅");
+  };
+
+  scan();
+  console.log("Chalu ✅ | rokne ke liye: __pinStop() | check: __pinDebug()");
+})();</code></pre>
+    </section>
+
+    <!-- Step 3: Search for Memes -->
+    <section class="step" aria-labelledby="step-3-title">
+      <h2 class="step__title" id="step-3-title">Step 3</h2>
 
       <div class="step__brand">
         <svg class="step__brand-icon" aria-hidden="true"><use href="#icon-pinterest"></use></svg>
@@ -208,6 +371,45 @@
     </section>
 
   </main>
+
+  <script>
+    (function () {
+      var btn = document.querySelector("[data-copy-target]");
+      if (!btn) return;
+      var label = btn.textContent, timer;
+
+      function done(text) {
+        btn.textContent = text;
+        clearTimeout(timer);
+        timer = setTimeout(function () { btn.textContent = label; }, 2000);
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;opacity:0";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      btn.addEventListener("click", function () {
+        var text = document.getElementById(btn.dataset.copyTarget).textContent;
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(
+            function () { done("Copied!"); },
+            function () { done(fallbackCopy(text) ? "Copied!" : "Copy failed"); }
+          );
+        } else {
+          done(fallbackCopy(text) ? "Copied!" : "Copy failed");
+        }
+      });
+    })();
+  </script>
 
 </body>
 </html>

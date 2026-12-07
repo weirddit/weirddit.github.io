@@ -73,11 +73,13 @@
       margin-inline: auto;
       padding: 0 var(--space-md) var(--space-lg);
       display: grid;
+      grid-template-columns: minmax(0, 1fr); /* lamba content (code) column ko chauda na kare */
       gap: var(--space-md);
     }
 
     /* ===== Step card ===== */
     .step {
+      min-width: 0;
       display: flex;
       align-items: center;
       gap: var(--space-lg);
@@ -151,6 +153,8 @@
 
     .step__code {
       flex: 1 1 100%;
+      min-width: 0;
+      max-width: 100%;
       margin: 0;
       padding: var(--space-md);
       max-height: 360px;

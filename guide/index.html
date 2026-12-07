@@ -27,6 +27,9 @@
       --color-pinterest: #e60023;
       --color-pinterest-dark: #ad081b;
       --color-claude: #d97757;
+      --color-claude-dark: #c4643f;
+      --color-goofy: #7cc540;        /* Goofy ki cap ka green */
+      --color-goofy-dark: #66ab30;
       --color-black: #0f0f0f;
       --color-purple: #6d28d9;
       --radius: 16px;
@@ -132,6 +135,14 @@
 
     .btn.btn--dark { background: var(--color-black); }
     .btn.btn--dark:hover { background: #333; }
+
+    /* Goofy step: cap jaisa green (bright green par dark text zyada readable hai) */
+    .btn.btn--goofy { background: var(--color-goofy); color: var(--color-black); }
+    .btn.btn--goofy:hover { background: var(--color-goofy-dark); }
+
+    /* Claude step: Claude logo jaisa coral */
+    .btn.btn--claude { background: var(--color-claude); }
+    .btn.btn--claude:hover { background: var(--color-claude-dark); }
 
     .step__brand-name {
       margin: 0;
@@ -493,7 +504,7 @@
         <p class="step__brand-name">TTS Audio : Goofy</p>
       </div>
 
-      <a class="btn btn--dark" href="https://fish.audio/" target="_blank" rel="noopener noreferrer">Open Tool</a>
+      <a class="btn btn--goofy" href="https://fish.audio/" target="_blank" rel="noopener noreferrer">Open Tool</a>
     </section>
 
     <!-- Step 6: Send Goofy Audio -->
@@ -505,7 +516,7 @@
         <p class="step__brand-name">Send Goofy Audio</p>
       </div>
 
-      <button class="btn" type="button" data-copy-target="claude-prompt" aria-live="polite">Copy prompt</button>
+      <button class="btn btn--claude" type="button" data-copy-target="claude-prompt" aria-live="polite">Copy prompt</button>
 
       <pre class="step__code step__code--wrap" tabindex="0" aria-label="Prompt"><code id="claude-prompt">Remove the silent parts from this audio so that the length of the audio is reduced.</code></pre>
     </section>

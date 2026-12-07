@@ -30,8 +30,6 @@
       --color-claude-dark: #c4643f;
       --color-goofy: #7cc540;        /* Goofy ki cap ka green */
       --color-goofy-dark: #66ab30;
-      --color-mickey: #fe1737;       /* Mickey logo ka red */
-      --color-mickey-dark: #d90f2d;
       --brand-img-width-wide: 112px; /* chauda (landscape) logo ke liye */
       --color-black: #0f0f0f;
       --color-purple: #6d28d9;
@@ -144,10 +142,6 @@
     /* Goofy step: cap jaisa green (bright green par dark text zyada readable hai) */
     .btn.btn--goofy { background: var(--color-goofy); color: var(--color-black); }
     .btn.btn--goofy:hover { background: var(--color-goofy-dark); }
-
-    /* Mickey step: logo jaisa red */
-    .btn.btn--mickey { background: var(--color-mickey); }
-    .btn.btn--mickey:hover { background: var(--color-mickey-dark); }
 
     /* Claude step: Claude logo jaisa coral */
     .btn.btn--claude { background: var(--color-claude); }
@@ -504,25 +498,25 @@
       </div>
     </section>
 
-    <!-- Step 5: TTS Audio -->
+    <!-- Step 5: TTS Audio (Mickey Mouse) -->
     <section class="step" aria-labelledby="step-5-title">
       <h2 class="step__title" id="step-5-title">Step 5</h2>
 
       <div class="step__brand">
-        <img class="step__brand-img" src="../assets/goofy.png" alt="Goofy">
-        <p class="step__brand-name">TTS Audio : Goofy</p>
+        <img class="step__brand-img step__brand-img--wide" src="../assets/mickey-mouse.png" alt="Mickey Mouse">
+        <p class="step__brand-name">TTS Audio : Micky Mouse</p>
       </div>
 
-      <a class="btn btn--goofy" href="https://fish.audio/" target="_blank" rel="noopener noreferrer">Open Tool</a>
+      <a class="btn btn--dark" href="https://fish.audio/" target="_blank" rel="noopener noreferrer">Open Tool</a>
     </section>
 
-    <!-- Step 6: Send Goofy Audio -->
+    <!-- Step 6: Send Micky Mouse Audio -->
     <section class="step step--code" aria-labelledby="step-6-title">
       <h2 class="step__title" id="step-6-title">Step 6</h2>
 
       <div class="step__brand">
         <svg class="step__brand-icon step__brand-icon--claude" aria-hidden="true"><use href="#icon-claude"></use></svg>
-        <p class="step__brand-name">Send Goofy Audio</p>
+        <p class="step__brand-name">Send Micky Mouse Audio</p>
       </div>
 
       <button class="btn btn--claude" type="button" data-copy-target="claude-prompt" aria-live="polite">Copy prompt</button>
@@ -542,16 +536,30 @@
       <a class="btn btn--dark" href="https://weirddit.github.io/comments/" target="_blank" rel="noopener noreferrer">Open Tool</a>
     </section>
 
-    <!-- Step 8: TTS Audio (Mickey Mouse) -->
+    <!-- Step 8: TTS Audio (Goofy) -->
     <section class="step" aria-labelledby="step-8-title">
       <h2 class="step__title" id="step-8-title">Step 8</h2>
 
       <div class="step__brand">
-        <img class="step__brand-img step__brand-img--wide" src="../assets/mickey-mouse.png" alt="Mickey Mouse">
-        <p class="step__brand-name">TTS Audio : Micky Mouse</p>
+        <img class="step__brand-img" src="../assets/goofy.png" alt="Goofy">
+        <p class="step__brand-name">TTS Audio : Goofy</p>
       </div>
 
-      <a class="btn btn--mickey" href="https://fish.audio/" target="_blank" rel="noopener noreferrer">Open Tool</a>
+      <a class="btn btn--goofy" href="https://fish.audio/" target="_blank" rel="noopener noreferrer">Open Tool</a>
+    </section>
+
+    <!-- Step 9: Send Goofy Audio -->
+    <section class="step step--code" aria-labelledby="step-9-title">
+      <h2 class="step__title" id="step-9-title">Step 9</h2>
+
+      <div class="step__brand">
+        <svg class="step__brand-icon step__brand-icon--claude" aria-hidden="true"><use href="#icon-claude"></use></svg>
+        <p class="step__brand-name">Send Goofy Audio</p>
+      </div>
+
+      <button class="btn btn--claude" type="button" data-copy-target="claude-prompt-2" aria-live="polite">Copy prompt</button>
+
+      <pre class="step__code step__code--wrap" tabindex="0" aria-label="Prompt"><code id="claude-prompt-2">Remove the silent parts from this audio so that the length of the audio is reduced.</code></pre>
     </section>
 
   </main>

@@ -26,10 +26,8 @@
 
       --color-pinterest: #e60023;
       --color-pinterest-dark: #ad081b;
+      --color-black: #0f0f0f;
       --color-purple: #6d28d9;
-      --color-purple-dark: #4c1d95;
-      --color-purple-soft: #f3ecff;
-      --color-purple-border: #d9c8fb;
       --radius: 16px;
       --brand-icon-size: 56px;
 
@@ -155,18 +153,44 @@
     /* ===== Info list (Step 4) ===== */
     .step__text { min-width: 0; }
 
+    /* 3 column grid: label | colon | value(s). Teeno rows ek hi columns share karti hain,
+       isliye colon aur values hamesha seedhi line mein rehte hain. */
     .info {
-      margin: var(--space-sm) 0 0;
-      padding: 12px var(--space-md);
+      margin: var(--space-md) 0 0;
+      padding: 0;
       list-style: none;
-      background: var(--color-purple-soft);
-      border: 1px solid var(--color-purple-border);
-      border-radius: 12px;
-      color: var(--color-purple);
-      font-size: 0.9375rem;
+      display: grid;
+      grid-template-columns: max-content max-content minmax(0, 1fr);
+      align-items: center;
+      gap: var(--space-sm);
       text-align: left;
     }
-    .info__label { font-weight: 700; color: var(--color-purple-dark); }
+
+    .info__row { display: contents; }
+
+    .info__values {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .info__sep { color: var(--color-text-muted); font-weight: 600; }
+
+    .capsule {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+    .capsule--label {
+      text-align: center;
+      background: var(--color-black);
+    }
+    .capsule--value { background: var(--color-purple); }
 
     /* ===== Code block (Step 2) ===== */
     .step--code { flex-wrap: wrap; }
@@ -209,6 +233,7 @@
       }
       .step__brand { flex-direction: column; }
       .step__text { width: 100%; }
+      .info { width: max-content; max-width: 100%; margin-inline: auto; }
       .btn { width: 100%; }
     }
 
@@ -403,10 +428,29 @@
         <svg class="step__brand-icon" aria-hidden="true"><use href="#icon-pinterest"></use></svg>
         <div class="step__text">
           <p class="step__brand-name">Pick 4 Memes</p>
-          <ul class="info">
-            <li><span class="info__label">Country</span> : United States</li>
-            <li><span class="info__label">Age Group</span> : 25-44 Years</li>
-            <li><span class="info__label">Gender</span> : Both (neutral)</li>
+          <ul class="info" role="list">
+            <li class="info__row" role="listitem">
+              <span class="capsule capsule--label">Country</span>
+              <span class="info__sep">:</span>
+              <span class="info__values">
+                <span class="capsule capsule--value">United States</span>
+              </span>
+            </li>
+            <li class="info__row" role="listitem">
+              <span class="capsule capsule--label">Age Group</span>
+              <span class="info__sep">:</span>
+              <span class="info__values">
+                <span class="capsule capsule--value">25-44 Years</span>
+              </span>
+            </li>
+            <li class="info__row" role="listitem">
+              <span class="capsule capsule--label">Gender</span>
+              <span class="info__sep">:</span>
+              <span class="info__values">
+                <span class="capsule capsule--value">Male</span>
+                <span class="capsule capsule--value">Female</span>
+              </span>
+            </li>
           </ul>
         </div>
       </div>

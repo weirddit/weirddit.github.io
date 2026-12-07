@@ -30,6 +30,7 @@
       --color-purple: #6d28d9;
       --radius: 16px;
       --brand-icon-size: 56px;
+      --brand-img-width: 72px;
 
       --avatar-size: 48px;
       --shorts-logo-height: 56px;
@@ -117,6 +118,16 @@
       flex-shrink: 0;
       fill: var(--color-pinterest);
     }
+
+    .step__brand-img {
+      width: var(--brand-img-width);
+      height: auto;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .btn--dark { background: var(--color-black); }
+    .btn--dark:hover { background: #333; }
 
     .step__brand-name {
       margin: 0;
@@ -454,6 +465,18 @@
           </ul>
         </div>
       </div>
+    </section>
+
+    <!-- Step 5: TTS Audio -->
+    <section class="step" aria-labelledby="step-5-title">
+      <h2 class="step__title" id="step-5-title">Step 5</h2>
+
+      <div class="step__brand">
+        <img class="step__brand-img" src="../assets/goofy.png" alt="Goofy">
+        <p class="step__brand-name">TTS Audio : Goofy</p>
+      </div>
+
+      <a class="btn btn--dark" href="https://fish.audio/" target="_blank" rel="noopener noreferrer">Open Tool</a>
     </section>
 
   </main>

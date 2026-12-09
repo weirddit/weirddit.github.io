@@ -101,6 +101,23 @@ const Exporter = (() => {
         if(t < PI.dur) return herm(t / PI.dur, sZ, sN, 3 * m1a, vJ, PI.dur);                   // zoom -> Normal Value
         return herm((t - PI.dur) / rem, sN, 1, vJ, 0, rem);                                    // Normal Value -> 0
       };
+      // Motion blur (phase 1 only): average several samples of the zoom inside a short time window around each frame.
+      // The window length follows the zoom speed and is faded to 0 before phase 1 ends, so the blur melts away with no jump.
+      const blurAmt = Math.min(1, Math.max(0, (PI.blur || 0) / 100));
+      const blurSpan = 0.12 * blurAmt;                                  // seconds covered at 100% strength
+      const smooth = p => p * p * (3 - 2 * p);
+      const blurFade = t => t >= PI.dur ? 0 : t <= PI.dur * 0.5 ? 1 : 1 - smooth((t - PI.dur * 0.5) / (PI.dur * 0.5));
+      const scalesAt = t => {
+        if(blurAmt <= 0 || t >= PI.dur) return [scaleAt(t)];
+        const half = blurSpan * blurFade(t) / 2;
+        const t0 = Math.max(0, t - half), t1 = t + half;
+        const extent = Math.abs(scaleAt(t1) - scaleAt(t0)) * H / 2;     // approx. streak length in px at the screen edge
+        if(extent < 0.6) return [scaleAt(t)];
+        const n = Math.min(32, Math.max(3, Math.ceil(extent / 2.5) + 1));
+        const out = [];
+        for(let k = 0; k < n; k++) out.push(scaleAt(t0 + (t1 - t0) * k / (n - 1)));
+        return out;
+      };
       let baseCv = null, baseG = null;
       if(piOn && piWhole){ baseCv = document.createElement('canvas'); baseCv.width = W; baseCv.height = H; baseG = baseCv.getContext('2d', {alpha:false}); }
 
@@ -124,12 +141,13 @@ const Exporter = (() => {
         if(segChanged){ cur = si; key = true; }
         // whole screen: any frame while animating; meme only: only while Asset 1's meme screen is showing
         const active = piOn && t < piEnd - 1e-9 && (piWhole || (si === 0 && list[0].cls === 'meme'));
-        const sc = active ? scaleAt(t) : 1;
+        const scales = active ? scalesAt(t) : [1];
         if(piOn && piWhole){
           if(segChanged) drawSeg(si, baseG);
-          if(segChanged || active || wasActive) Frame.drawScaled(g, baseCv, W, H, sc);
+          if(segChanged || active || wasActive) Frame.drawScaled(g, baseCv, W, H, scales);
         } else if(segChanged || active || wasActive){
-          drawSeg(si, g, sc);
+          if(scales.length === 1) drawSeg(si, g, scales[0]);
+          else { scales.forEach((sc, k) => { g.globalAlpha = 1 / (k + 1); drawSeg(si, g, sc); }); g.globalAlpha = 1; }
         }
         wasActive = active;
         const frame = new VideoFrame(canvas, {timestamp:Math.round(i * 1e6 / fps), duration:Math.round(1e6 / fps)});

@@ -20,11 +20,13 @@ const Frame = (() => {
   }
 
   // Meme position limits (in % of H): 0 = default = max up, negative = down.
-  // Max down = meme's top edge reaches the comment image's top edge.
+  // Max down = meme's top edge reaches the screen's top (y = 0); it never goes below that.
+  // If the meme's top is already at/below the screen top by default, it can't move down at all.
   function shiftMin(W, H, im, im2, header){
     if(!im || !im2) return 0;
     const L = layout(W, H, im, im2, header);
-    return -(L.h2 / H * 100);
+    const defaultY = L.top - L.h2;
+    return -(Math.max(0, -defaultY) / H * 100);
   }
 
   function draw(g, W, H, {im, im2, bg, header, cls, shift = 0}){
@@ -39,8 +41,8 @@ const Frame = (() => {
     if(bg) g.drawImage(bg, 0, 0);
     g.drawImage(im, W / 2 - L.w / 2, L.top, L.w, L.h);
     if(im2){
-      // 0 = default (max up); moving down only, never above default; clamp so top never passes comment top
-      const sh = Math.min(0, Math.max(-(L.h2 / H * 100), shift));
+      // 0 = default (max up); moving down only; clamp so meme top never goes below the screen top
+      const sh = Math.min(0, Math.max(shiftMin(W, H, im, im2, header), shift));
       const y = L.top - L.h2 - H * sh / 100;
       // crop: meme never overlaps the comment image
       g.save();

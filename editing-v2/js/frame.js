@@ -58,10 +58,16 @@ const Frame = (() => {
   }
 
   // Pattern interrupt on the whole screen: draw an already-rendered frame scaled around the screen centre.
+  // `s` may be a list of scales: the samples are averaged together (motion blur).
   function drawScaled(g, base, W, H, s){
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    g.drawImage(base, W / 2 - W * s / 2, H / 2 - H * s / 2, W * s, H * s);
+    const list = Array.isArray(s) ? s : [s];
+    list.forEach((sc, k) => {
+      g.globalAlpha = 1 / (k + 1);
+      g.drawImage(base, W / 2 - W * sc / 2, H / 2 - H * sc / 2, W * sc, H * sc);
+    });
+    g.globalAlpha = 1;
   }
 
   return {draw, drawScaled, loadImg, shiftMin};

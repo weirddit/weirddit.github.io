@@ -127,6 +127,9 @@ const Exporter = (() => {
         for(let k = 0; k < n; k++) out.push(scaleAt(t0 + (t1 - t0) * k / (n - 1)));
         return out;
       };
+      // Later memes (Asset 2, 3, ...): no zoom/blur, but they start at the Normal Value and ease back to 0 over their own meme audio.
+      const laterOn = piOn && nv !== 0;
+      const laterScale = (lt, d) => herm(Math.min(1, Math.max(0, lt / d)), sN, 1, 3 * (1 - sN) / d, 0, d);
       let baseCv = null, baseG = null;
       if(piOn && piWhole){ baseCv = document.createElement('canvas'); baseCv.width = W; baseCv.height = H; baseG = baseCv.getContext('2d', {alpha:false}); }
 
@@ -149,8 +152,10 @@ const Exporter = (() => {
         const segChanged = si !== cur;
         if(segChanged){ cur = si; key = true; }
         // whole screen: any frame while animating; meme only: only while Asset 1's meme screen is showing
-        const active = piOn && t < piEnd - 1e-9 && (piWhole || (si === 0 && list[0].cls === 'meme'));
-        const scales = active ? scalesAt(t) : [1];
+        const first = piOn && t < piEnd - 1e-9 && (piWhole || (si === 0 && list[0].cls === 'meme'));
+        const later = laterOn && si > 0 && list[si].cls === 'meme' && !list[si].gap && t - list[si].start < list[si].dur - 1e-9;
+        const active = first || later;
+        const scales = later ? [laterScale(t - list[si].start, list[si].dur)] : first ? scalesAt(t) : [1];
         if(piOn && piWhole){
           if(segChanged) drawSeg(si, baseG);
           if(segChanged || active || wasActive) Frame.drawScaled(g, baseCv, W, H, scales);

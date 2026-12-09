@@ -73,6 +73,15 @@ const Exporter = (() => {
 
       const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
       const g = canvas.getContext('2d', {alpha:false});
+
+      // Captions: drawn on top of every frame (not affected by the pattern-interrupt zoom) on a separate output canvas.
+      const caps = Captions.compiled(), CS = {...Captions.settings};
+      let outCv = null, outG = null;
+      if(caps.length){
+        await Captions.loadFont();
+        outCv = document.createElement('canvas'); outCv.width = W; outCv.height = H;
+        outG = outCv.getContext('2d', {alpha:false});
+      }
       const drawSeg = (i, ctx = g, memeScale = 1) => Frame.draw(ctx, W, H, {im:imgs[i], im2:imgs2[i], bg:bgs[i], header:ovImg, cls:list[i].cls, shift:list[i].adjust ? list[i].adjust.shift : 0, memeScale});
 
       // Pattern interrupt: runs from t = 0, in parallel with the video (adds no time).
@@ -150,7 +159,14 @@ const Exporter = (() => {
           else { scales.forEach((sc, k) => { g.globalAlpha = 1 / (k + 1); drawSeg(si, g, sc); }); g.globalAlpha = 1; }
         }
         wasActive = active;
-        const frame = new VideoFrame(canvas, {timestamp:Math.round(i * 1e6 / fps), duration:Math.round(1e6 / fps)});
+        let src = canvas;
+        if(outG){
+          outG.drawImage(canvas, 0, 0);
+          const c = Captions.at(caps, t);
+          if(c) Captions.draw(outG, W, H, c.text, {size:CS.size, pos:CS.pos, age:t - c.start});
+          src = outCv;
+        }
+        const frame = new VideoFrame(src, {timestamp:Math.round(i * 1e6 / fps), duration:Math.round(1e6 / fps)});
         venc.encode(frame, {keyFrame: key || i % (fps * 2) === 0});
         frame.close(); key = false;
         while(venc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 4));

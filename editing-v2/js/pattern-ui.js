@@ -1,6 +1,7 @@
 const PatternUI = (() => {
   const $ = id => document.getElementById(id);
   const empty = $('cpEmpty'), editor = $('cpEditor'), canvas = $('cpCanvas');
+  const blur = $('cpBlur'), blurVal = $('cpBlurVal'), blurBox = $('cpBlurBox');
   const normal = $('cpNormal'), normalVal = $('cpNormalVal'), normalBox = $('cpNormalBox');
   const zoom = $('cpZoom'), dur = $('cpDur'), zoomVal = $('cpZoomVal'), durVal = $('cpDurVal');
   const sw = $('cpTarget'), lblScreen = $('cpLblScreen'), lblMeme = $('cpLblMeme');
@@ -34,6 +35,9 @@ const PatternUI = (() => {
     zoom.value = P.zoom; dur.value = P.dur; normal.value = P.normal;
     normalVal.textContent = P.zoom === 0 ? 'Off' : (P.normal === 0 ? '0 (normal)' : fmt(P.normal));
     normalBox.style.opacity = P.zoom === 0 ? '.45' : '1';
+    blur.value = P.blur;
+    blurVal.textContent = P.zoom === 0 ? 'Off' : (P.blur === 0 ? 'Off' : P.blur + '%');
+    blurBox.style.opacity = P.zoom === 0 ? '.45' : '1';
     zoomVal.textContent = P.zoom === 0 ? 'Off' : (P.zoom > 0 ? '+' + P.zoom + ' zoom in' : '\u2212' + Math.abs(P.zoom) + ' zoom out');
     const ms = Math.round(P.dur * 1000);
     durVal.textContent = ms >= 1000 ? '1 s' : ms + ' ms';
@@ -44,6 +48,7 @@ const PatternUI = (() => {
 
   function change(key, value){
     if(key === 'zoom') P.zoom = Math.min(50, Math.max(-50, Math.round(value / 5) * 5));
+    else if(key === 'blur') P.blur = Math.min(100, Math.max(0, Math.round(value / 5) * 5));
     else if(key === 'normal') P.normal = clampNormal(Math.round(value / 5) * 5);
     else P.dur = Math.min(1, Math.max(0.1, Math.round(value * 10) / 10));
     showValues(); redraw();
@@ -66,6 +71,7 @@ const PatternUI = (() => {
 
   zoom.oninput = () => change('zoom', +zoom.value);
   normal.oninput = () => change('normal', +normal.value);
+  blur.oninput = () => change('blur', +blur.value);
   dur.oninput = () => change('dur', +dur.value);
   document.querySelectorAll('[data-pstep]').forEach(b => {
     b.onclick = () => change(b.dataset.pkey, P[b.dataset.pkey] + +b.dataset.pstep);

@@ -25,6 +25,18 @@ const Store = (() => {
       music = {id:++fid, name:f.name, size:f.size, url:URL.createObjectURL(f)}; emit();
     },
     removeMusic(){ if(!music) return; URL.revokeObjectURL(music.url); music = null; emit(); },
+    // Reorder only completed sets among themselves; incomplete sets keep their positions.
+    reorderReady(id, toIdx){
+      const isReady = x => SLOTS.every(sl => x.files[sl.key]);
+      const slots = []; sets.forEach((x, i) => { if(isReady(x)) slots.push(i); });
+      const rs = slots.map(i => sets[i]);
+      const from = rs.findIndex(x => x.id === id);
+      if(from < 0){ emit(); return; }
+      const [m] = rs.splice(from, 1);
+      rs.splice(Math.max(0, Math.min(rs.length, toIdx)), 0, m);
+      slots.forEach((si, k) => { sets[si] = rs[k]; });
+      emit();
+    },
     defaultAdjust,
     music:() => music,
     sets:() => sets

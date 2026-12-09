@@ -10,7 +10,6 @@ const Exporter = (() => {
   const supported = ['VideoEncoder','AudioEncoder','VideoFrame','AudioData'].every(k => typeof window[k] !== 'undefined');
   let segs = [], busy = false;
 
-  const cssNum = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
   const tick = () => new Promise(r => setTimeout(r, 0));
   const progress = p => { label.textContent = 'Exporting ' + Math.round(p * 100) + '%'; };
   const loadImg = async url => { const im = new Image(); im.src = url; await im.decode(); return im; };
@@ -67,30 +66,13 @@ const Exporter = (() => {
       const ovImg = await loadImg(overlayEl.src);
       const imgs = await Promise.all(list.map(s => s.img ? loadImg(s.img) : null));
       const imgs2 = await Promise.all(list.map(s => s.img2 ? loadImg(s.img2) : null));
-      const bgs = list.map((s, i) => s.bgImg && imgs2[i] ? BlurBg.render(imgs2[i], W, H) : null);
+      const bgs = list.map((s, i) => s.bgImg && imgs2[i] ? BlurBg.render(imgs2[i], W, H, s.adjust.blur) : null);
       const audio = await buildAudio(list, total);
       progress(0.05); await tick();
 
-      const ow = W * cssNum('--overlay-width') / 100, oh = ow * ovImg.naturalHeight / ovImg.naturalWidth;
-      const ox = (W - ow) / 2, oy = H * cssNum('--overlay-top') / 100;
-      const minTop = oy + oh + H * cssNum('--overlay-gap') / 100;
       const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
       const g = canvas.getContext('2d', {alpha:false});
-      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      const drawSeg = i => {
-        if(!imgs[i]){ g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(ovImg, ox, oy, ow, oh); return; }
-        const im = imgs[i], nw = im.naturalWidth, nh = im.naturalHeight;
-        const maxBottom = H;
-        let sc = Math.min(W / nw, H / nh), w = nw * sc, h = nh * sc;
-        if(h > maxBottom - minTop){ sc = Math.min(W / nw, Math.max(1, maxBottom - minTop) / nh); w = nw * sc; h = nh * sc; }
-        const top = Math.max(minTop, Math.min((H - h) / 2, maxBottom - h));
-        const sg = list[i];
-        g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-        if(bgs[i]) g.drawImage(bgs[i], 0, 0);
-        g.drawImage(im, W / 2 - w / 2, top, w, h);
-        if(imgs2[i]){ const h2 = imgs2[i].naturalHeight * (W / imgs2[i].naturalWidth); g.drawImage(imgs2[i], 0, top - h2, W, h2); }
-        if(sg.cls !== 'comments') g.drawImage(ovImg, ox, oy, ow, oh);
-      };
+      const drawSeg = i => Frame.draw(g, W, H, {im:imgs[i], im2:imgs2[i], bg:bgs[i], header:ovImg, cls:list[i].cls, shift:list[i].adjust ? list[i].adjust.shift : 0});
 
       const muxer = new Mp4Muxer.Muxer({
         target: new Mp4Muxer.ArrayBufferTarget(),

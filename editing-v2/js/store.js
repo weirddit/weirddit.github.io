@@ -1,6 +1,8 @@
 const Store = (() => {
   let sets = [], sid = 0, fid = 0, music = null;
   const defaultAdjust = () => ({shift:0, blur:35});
+  const defaultPattern = () => ({zoom:0, dur:1, target:'screen'}); // zoom: -50..50 (%), dur: 0.1..1 s, target: 'screen' | 'meme'
+  const pattern = defaultPattern();
   const emit = () => Bus.emit('assets:changed', sets);
   const slotOf = k => SLOTS.find(x => x.key === k);
   const revoke = set => Object.values(set.files).forEach(f => URL.revokeObjectURL(f.url));
@@ -38,6 +40,8 @@ const Store = (() => {
       emit();
     },
     defaultAdjust,
+    defaultPattern,
+    pattern:() => pattern,
     music:() => music,
     sets:() => sets
   };

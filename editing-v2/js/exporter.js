@@ -151,12 +151,14 @@ const Exporter = (() => {
         while(si + 1 < list.length && list[si + 1].start <= t + 1e-9) si++;
         const segChanged = si !== cur;
         if(segChanged){ cur = si; key = true; }
-        // whole screen: any frame while animating; meme only: only while Asset 1's meme screen is showing
-        const first = piOn && t < piEnd - 1e-9 && (piWhole || (si === 0 && list[0].cls === 'meme'));
-        const later = laterOn && si > 0 && list[si].cls === 'meme' && !list[si].gap && t - list[si].start < list[si].dur - 1e-9;
+        // Later memes (Asset 2, 3, ...) always animate the meme image only, whatever the Screen/Meme toggle says.
+        // Asset 1 (and any other segment) follows the toggle: whole screen, or meme image only.
+        const laterSeg = si > 0 && list[si].cls === 'meme' && !list[si].gap;
+        const first = !laterSeg && piOn && t < piEnd - 1e-9 && (piWhole || (si === 0 && list[0].cls === 'meme'));
+        const later = laterSeg && laterOn && t - list[si].start < list[si].dur - 1e-9;
         const active = first || later;
         const scales = later ? [laterScale(t - list[si].start, list[si].dur)] : first ? scalesAt(t) : [1];
-        if(piOn && piWhole){
+        if(piOn && piWhole && !laterSeg){
           if(segChanged) drawSeg(si, baseG);
           if(segChanged || active || wasActive) Frame.drawScaled(g, baseCv, W, H, scales);
         } else if(segChanged || active || wasActive){

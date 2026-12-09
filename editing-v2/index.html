@@ -5,10 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shorts Auto Editor</title>
 <style>
-/* ===== OVERLAY SETTINGS (edit these values) =====
-   --overlay-top   : gap from the top of the video, as % of the video height
-   --overlay-width : width of the header image, as % of the video width
-   --overlay-gap   : minimum space between the header image and the content image, as % of the video height */
 :root{--overlay-top:13%;--overlay-width:85%;--overlay-gap:2%}
 :root{
   box-sizing:border-box;
@@ -47,7 +43,6 @@ body{background:var(--bg);color:var(--text);font-family:"Inter",system-ui,-apple
 .dl-note{margin-top:6px;font-size:12px;color:var(--muted);text-align:center}
 .dl-note:empty{display:none}
 
-/* Assets module */
 .add-btn{align-self:flex-start;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:600;padding:11px 18px;border-radius:12px;cursor:pointer}
 .add-btn:hover{filter:brightness(1.08)}
 .add-btn:disabled{opacity:.4;cursor:not-allowed;filter:none}
@@ -71,6 +66,8 @@ body{background:var(--bg);color:var(--text);font-family:"Inter",system-ui,-apple
 .up-wrap{position:relative}
 .up-x{position:absolute;top:50%;right:8px;transform:translateY(-50%);width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.12);color:var(--text);cursor:pointer;font-size:12px;line-height:1;display:grid;place-items:center}
 .up-x:hover{background:var(--accent);color:#fff}
+.chip[hidden]{display:none}
+.actions + .chip{margin-top:10px}
 .chip{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .chip span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
 .chip small{color:var(--muted);font-size:11px}
@@ -78,7 +75,6 @@ body{background:var(--bg);color:var(--text);font-family:"Inter",system-ui,-apple
 .chip button:hover{color:var(--accent)}
 
 .actions{display:flex;flex-wrap:wrap;gap:10px}
-/* ===== RESPONSIVE (PC / Laptop / Tablet / Mobile) ===== */
 :root{--vh100:100vh;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 @supports (height:100dvh){:root{--vh100:100dvh}}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -89,13 +85,11 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .set-head{flex-wrap:wrap}
 .upload strong,.upload small{overflow-wrap:anywhere}
 
-/* Laptop / small desktop / tablet landscape */
 @media (min-width:901px) and (max-width:1100px){
   .workspace{gap:18px;padding:18px}
   .card{padding:16px}
 }
 
-/* Tablet portrait & below: single column, page scrolls normally */
 @media (max-width:900px){
   html,body{height:auto;min-height:100%}
   .app{height:auto;min-height:100vh;min-height:var(--vh100)}
@@ -105,7 +99,6 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   .topbar{padding:12px 16px}
 }
 
-/* Phones */
 @media (max-width:600px){
   .workspace{gap:12px;padding:10px}
   .card{padding:14px;border-radius:14px}
@@ -118,7 +111,6 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 }
 @media (max-width:440px){.slots{grid-template-columns:1fr}}
 
-/* Touch devices: bigger tap targets */
 @media (pointer:coarse){
   .btn,.rm{min-height:40px}
   .rm{padding:8px 14px;font-size:13px}
@@ -138,8 +130,13 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
     <section class="card" id="module-assets">
       <h2>Upload Assets</h2>
       <div class="actions">
-        <button class="add-btn" id="addBtn">+ Add Music</button>
+        <button class="add-btn" id="musBtn" type="button">+ Add Music</button>
+        <button class="add-btn" id="addBtn" type="button">+ Add Assets</button>
         <input type="file" id="musInput" accept="audio/*" hidden>
+      </div>
+      <div class="chip" id="musChip" hidden>
+        <span id="musName"></span>
+        <button type="button" id="musRemove" title="Remove music" aria-label="Remove music">✕ Remove</button>
       </div>
       <div class="sets" id="sets"></div>
       <button class="dl-btn" id="dlBtn" disabled>
@@ -204,7 +201,6 @@ var Mp4Muxer = (() => {
     return method;
   };
 
-  // src/index.ts
   var src_exports = {};
   __export(src_exports, {
     ArrayBufferTarget: () => ArrayBufferTarget,
@@ -213,7 +209,6 @@ var Mp4Muxer = (() => {
     StreamTarget: () => StreamTarget
   });
 
-  // src/misc.ts
   var bytes = new Uint8Array(8);
   var view = new DataView(bytes.buffer);
   var u8 = (value) => {
@@ -321,7 +316,6 @@ var Mp4Muxer = (() => {
     return value >= 0 && value < 2 ** 32;
   };
 
-  // src/box.ts
   var box = (type, contents, children) => ({
     type,
     contents: contents && new Uint8Array(contents.flat(10)),
@@ -337,20 +331,14 @@ var Mp4Muxer = (() => {
     if (details.fragmented)
       return box("ftyp", [
         ascii("iso5"),
-        // Major brand
         u32(minorVersion),
-        // Minor version
-        // Compatible brands
         ascii("iso5"),
         ascii("iso6"),
         ascii("mp41")
       ]);
     return box("ftyp", [
       ascii("isom"),
-      // Major brand
       u32(minorVersion),
-      // Minor version
-      // Compatible brands
       ascii("isom"),
       details.holdsAvc ? ascii("avc1") : [],
       ascii("mp41")
@@ -376,25 +364,15 @@ var Mp4Muxer = (() => {
     let u32OrU64 = needsU64 ? u64 : u32;
     return fullBox("mvhd", +needsU64, 0, [
       u32OrU64(creationTime),
-      // Creation time
       u32OrU64(creationTime),
-      // Modification time
       u32(GLOBAL_TIMESCALE),
-      // Timescale
       u32OrU64(duration),
-      // Duration
       fixed_16_16(1),
-      // Preferred rate
       fixed_8_8(1),
-      // Preferred volume
       Array(10).fill(0),
-      // Reserved
       matrixToBytes(IDENTITY_MATRIX),
-      // Matrix
       Array(24).fill(0),
-      // Pre-defined
       u32(nextTrackId)
-      // Next track ID
     ]);
   };
   var trak = (track, creationTime) => box("trak", null, [
@@ -417,31 +395,18 @@ var Mp4Muxer = (() => {
     }
     return fullBox("tkhd", +needsU64, 3, [
       u32OrU64(creationTime),
-      // Creation time
       u32OrU64(creationTime),
-      // Modification time
       u32(track.id),
-      // Track ID
       u32(0),
-      // Reserved
       u32OrU64(durationInGlobalTimescale),
-      // Duration
       Array(8).fill(0),
-      // Reserved
       u16(0),
-      // Layer
       u16(0),
-      // Alternate group
       fixed_8_8(track.info.type === "audio" ? 1 : 0),
-      // Volume
       u16(0),
-      // Reserved
       matrixToBytes(matrix),
-      // Matrix
       fixed_16_16(track.info.type === "video" ? track.info.width : 0),
-      // Track width
       fixed_16_16(track.info.type === "video" ? track.info.height : 0)
-      // Track height
     ]);
   };
   var mdia = (track, creationTime) => box("mdia", null, [
@@ -459,32 +424,20 @@ var Mp4Muxer = (() => {
     let u32OrU64 = needsU64 ? u64 : u32;
     return fullBox("mdhd", +needsU64, 0, [
       u32OrU64(creationTime),
-      // Creation time
       u32OrU64(creationTime),
-      // Modification time
       u32(track.timescale),
-      // Timescale
       u32OrU64(localDuration),
-      // Duration
       u16(21956),
-      // Language ("und", undetermined)
       u16(0)
-      // Quality
     ]);
   };
   var hdlr = (componentSubtype) => fullBox("hdlr", 0, 0, [
     ascii("mhlr"),
-    // Component type
     ascii(componentSubtype),
-    // Component subtype
     u32(0),
-    // Component manufacturer
     u32(0),
-    // Component flags
     u32(0),
-    // Component flags mask
     ascii("mp4-muxer-hdlr", true)
-    // Component name
   ]);
   var minf = (track) => box("minf", null, [
     track.info.type === "video" ? vmhd() : smhd(),
@@ -493,26 +446,19 @@ var Mp4Muxer = (() => {
   ]);
   var vmhd = () => fullBox("vmhd", 0, 1, [
     u16(0),
-    // Graphics mode
     u16(0),
-    // Opcolor R
     u16(0),
-    // Opcolor G
     u16(0)
-    // Opcolor B
   ]);
   var smhd = () => fullBox("smhd", 0, 0, [
     u16(0),
-    // Balance
     u16(0)
-    // Reserved
   ]);
   var dinf = () => box("dinf", null, [
     dref()
   ]);
   var dref = () => fullBox("dref", 0, 0, [
     u32(1)
-    // Entry count
   ], [
     url()
   ]);
@@ -531,7 +477,6 @@ var Mp4Muxer = (() => {
   };
   var stsd = (track) => fullBox("stsd", 0, 0, [
     u32(1)
-    // Entry count
   ], [
     track.info.type === "video" ? videoSampleDescription(
       VIDEO_CODEC_TO_BOX_NAME[track.info.codec],
@@ -543,42 +488,26 @@ var Mp4Muxer = (() => {
   ]);
   var videoSampleDescription = (compressionType, track) => box(compressionType, [
     Array(6).fill(0),
-    // Reserved
     u16(1),
-    // Data reference index
     u16(0),
-    // Pre-defined
     u16(0),
-    // Reserved
     Array(12).fill(0),
-    // Pre-defined
     u16(track.info.width),
-    // Width
     u16(track.info.height),
-    // Height
     u32(4718592),
-    // Horizontal resolution
     u32(4718592),
-    // Vertical resolution
     u32(0),
-    // Reserved
     u16(1),
-    // Frame count
     Array(32).fill(0),
-    // Compressor name
     u16(24),
-    // Depth
     i16(65535)
-    // Pre-defined
   ], [
     VIDEO_CODEC_TO_CONFIGURATION_BOX[track.info.codec](track)
   ]);
   var avcC = (track) => track.info.decoderConfig && box("avcC", [
-    // For AVC, description is an AVCDecoderConfigurationRecord, so nothing else to do here
     ...new Uint8Array(track.info.decoderConfig.description)
   ]);
   var hvcC = (track) => track.info.decoderConfig && box("hvcC", [
-    // For HEVC, description is a HEVCDecoderConfigurationRecord, so nothing else to do here
     ...new Uint8Array(track.info.decoderConfig.description)
   ]);
   var vpcC = (track) => {
@@ -600,19 +529,12 @@ var Mp4Muxer = (() => {
     let matrixCoefficients = 2;
     return fullBox("vpcC", 1, 0, [
       u8(profile),
-      // Profile
       u8(level),
-      // Level
       u8(thirdByte),
-      // Bit depth, chroma subsampling, full range
       u8(colourPrimaries),
-      // Colour primaries
       u8(transferCharacteristics),
-      // Transfer characteristics
       u8(matrixCoefficients),
-      // Matrix coefficients
       u16(0)
-      // Codec initialization data size
     ]);
   };
   var av1C = () => {
@@ -628,65 +550,38 @@ var Mp4Muxer = (() => {
   };
   var soundSampleDescription = (compressionType, track) => box(compressionType, [
     Array(6).fill(0),
-    // Reserved
     u16(1),
-    // Data reference index
     u16(0),
-    // Version
     u16(0),
-    // Revision level
     u32(0),
-    // Vendor
     u16(track.info.numberOfChannels),
-    // Number of channels
     u16(16),
-    // Sample size (bits)
     u16(0),
-    // Compression ID
     u16(0),
-    // Packet size
     fixed_16_16(track.info.sampleRate)
-    // Sample rate
   ], [
     AUDIO_CODEC_TO_CONFIGURATION_BOX[track.info.codec](track)
   ]);
   var esds = (track) => {
     let description = new Uint8Array(track.info.decoderConfig.description);
     return fullBox("esds", 0, 0, [
-      // https://stackoverflow.com/a/54803118
       u32(58753152),
-      // TAG(3) = Object Descriptor ([2])
       u8(32 + description.byteLength),
-      // length of this OD (which includes the next 2 tags)
       u16(1),
-      // ES_ID = 1
       u8(0),
-      // flags etc = 0
       u32(75530368),
-      // TAG(4) = ES Descriptor ([2]) embedded in above OD
       u8(18 + description.byteLength),
-      // length of this ESD
       u8(64),
-      // MPEG-4 Audio
       u8(21),
-      // stream type(6bits)=5 audio, flags(2bits)=1
       u24(0),
-      // 24bit buffer size
       u32(130071),
-      // max bitrate
       u32(130071),
-      // avg bitrate
       u32(92307584),
-      // TAG(5) = ASC ([2],[3]) embedded in above OD
       u8(description.byteLength),
-      // length
       ...description,
       u32(109084800),
-      // TAG(6)
       u8(1),
-      // length
       u8(2)
-      // data
     ]);
   };
   var dOps = (track) => {
@@ -703,28 +598,19 @@ var Mp4Muxer = (() => {
     }
     return box("dOps", [
       u8(0),
-      // Version
       u8(track.info.numberOfChannels),
-      // OutputChannelCount
       u16(preskip),
       u32(track.info.sampleRate),
-      // InputSampleRate
       fixed_8_8(gain),
-      // OutputGain
       u8(0)
-      // ChannelMappingFamily
     ]);
   };
   var stts = (track) => {
     return fullBox("stts", 0, 0, [
       u32(track.timeToSampleTable.length),
-      // Number of entries
       track.timeToSampleTable.map((x) => [
-        // Time-to-sample table
         u32(x.sampleCount),
-        // Sample count
         u32(x.sampleDelta)
-        // Sample duration
       ])
     ]);
   };
@@ -734,60 +620,42 @@ var Mp4Muxer = (() => {
     let keySamples = [...track.samples.entries()].filter(([, sample]) => sample.type === "key");
     return fullBox("stss", 0, 0, [
       u32(keySamples.length),
-      // Number of entries
       keySamples.map(([index]) => u32(index + 1))
-      // Sync sample table
     ]);
   };
   var stsc = (track) => {
     return fullBox("stsc", 0, 0, [
       u32(track.compactlyCodedChunkTable.length),
-      // Number of entries
       track.compactlyCodedChunkTable.map((x) => [
-        // Sample-to-chunk table
         u32(x.firstChunk),
-        // First chunk
         u32(x.samplesPerChunk),
-        // Samples per chunk
         u32(1)
-        // Sample description index
       ])
     ]);
   };
   var stsz = (track) => fullBox("stsz", 0, 0, [
     u32(0),
-    // Sample size (0 means non-constant size)
     u32(track.samples.length),
-    // Number of entries
     track.samples.map((x) => u32(x.size))
-    // Sample size table
   ]);
   var stco = (track) => {
     if (track.finalizedChunks.length > 0 && last(track.finalizedChunks).offset >= 2 ** 32) {
       return fullBox("co64", 0, 0, [
         u32(track.finalizedChunks.length),
-        // Number of entries
         track.finalizedChunks.map((x) => u64(x.offset))
-        // Chunk offset table
       ]);
     }
     return fullBox("stco", 0, 0, [
       u32(track.finalizedChunks.length),
-      // Number of entries
       track.finalizedChunks.map((x) => u32(x.offset))
-      // Chunk offset table
     ]);
   };
   var ctts = (track) => {
     return fullBox("ctts", 0, 0, [
       u32(track.compositionTimeOffsetTable.length),
-      // Number of entries
       track.compositionTimeOffsetTable.map((x) => [
-        // Time-to-sample table
         u32(x.sampleCount),
-        // Sample count
         u32(x.sampleCompositionTimeOffset)
-        // Sample offset
       ])
     ]);
   };
@@ -797,15 +665,10 @@ var Mp4Muxer = (() => {
   var trex = (track) => {
     return fullBox("trex", 0, 0, [
       u32(track.id),
-      // Track ID
       u32(1),
-      // Default sample description index
       u32(0),
-      // Default sample duration
       u32(0),
-      // Default sample size
       u32(0)
-      // Default sample flags
     ]);
   };
   var moof = (sequenceNumber, tracks) => {
@@ -817,7 +680,6 @@ var Mp4Muxer = (() => {
   var mfhd = (sequenceNumber) => {
     return fullBox("mfhd", 0, 0, [
       u32(sequenceNumber)
-      // Sequence number
     ]);
   };
   var fragmentSampleFlags = (sample) => {
@@ -855,19 +717,14 @@ var Mp4Muxer = (() => {
     };
     return fullBox("tfhd", 0, tfFlags, [
       u32(track.id),
-      // Track ID
       u32(referenceSampleInfo.duration),
-      // Default sample duration
       u32(referenceSampleInfo.size),
-      // Default sample size
       u32(referenceSampleInfo.flags)
-      // Default sample flags
     ]);
   };
   var tfdt = (track) => {
     return fullBox("tfdt", 1, 0, [
       u64(intoTimescale(track.currentChunk.startTimestamp, track.timescale))
-      // Base Media Decode Time
     ]);
   };
   var trun = (track) => {
@@ -893,18 +750,12 @@ var Mp4Muxer = (() => {
     flags |= 2048 * +sampleCompositionTimeOffsetsPresent;
     return fullBox("trun", 1, flags, [
       u32(track.currentChunk.samples.length),
-      // Sample count
       u32(track.currentChunk.offset - track.currentChunk.moofOffset || 0),
-      // Data offset
       firstSampleFlagsPresent ? u32(allSampleFlags[0]) : [],
       track.currentChunk.samples.map((_, i) => [
         sampleDurationPresent ? u32(allSampleDurations[i]) : [],
-        // Sample duration
         sampleSizePresent ? u32(allSampleSizes[i]) : [],
-        // Sample size
         sampleFlagsPresent ? u32(allSampleFlags[i]) : [],
-        // Sample flags
-        // Sample composition time offsets
         sampleCompositionTimeOffsetsPresent ? i32(allSampleCompositionTimeOffsets[i]) : []
       ])
     ]);
@@ -919,31 +770,20 @@ var Mp4Muxer = (() => {
     let version = 1;
     return fullBox("tfra", version, 0, [
       u32(track.id),
-      // Track ID
       u32(63),
-      // This specifies that traf number, trun number and sample number are 32-bit ints
       u32(track.finalizedChunks.length),
-      // Number of entries
       track.finalizedChunks.map((chunk) => [
         u64(intoTimescale(chunk.startTimestamp, track.timescale)),
-        // Time
         u64(chunk.moofOffset),
-        // moof offset
         u32(trackIndex + 1),
-        // traf number
         u32(1),
-        // trun number
         u32(1)
-        // Sample number
       ])
     ]);
   };
   var mfro = () => {
     return fullBox("mfro", 0, 0, [
-      // This value needs to be overwritten manually from the outside, where the actual size of the enclosing mfra box
-      // is known
       u32(0)
-      // Size
     ]);
   };
   var VIDEO_CODEC_TO_BOX_NAME = {
@@ -967,7 +807,6 @@ var Mp4Muxer = (() => {
     "opus": dOps
   };
 
-  // src/target.ts
   var isTarget = Symbol("isTarget");
   var Target = class {
   };
@@ -1022,20 +861,14 @@ var Mp4Muxer = (() => {
     }
   };
 
-  // src/writer.ts
   var _helper, _helperView;
   var Writer = class {
     constructor() {
       this.pos = 0;
       __privateAdd(this, _helper, new Uint8Array(8));
       __privateAdd(this, _helperView, new DataView(__privateGet(this, _helper).buffer));
-      /**
-       * Stores the position from the start of the file to where boxes elements have been written. This is used to
-       * rewrite/edit elements that were already added before, and to measure sizes of things.
-       */
-      this.offsets = /* @__PURE__ */ new WeakMap();
+      this.offsets =   new WeakMap();
     }
-    /** Sets the current position for future writes to a new one. */
     seek(newPos) {
       this.pos = newPos;
     }
@@ -1217,10 +1050,6 @@ var Mp4Muxer = (() => {
       __privateAdd(this, _flushChunks);
       __privateAdd(this, _target3, void 0);
       __privateAdd(this, _chunkSize, void 0);
-      /**
-       * The data is divided up into fixed-size chunks, whose contents are first filled in RAM and then flushed out.
-       * A chunk is flushed if all of its contents have been written.
-       */
       __privateAdd(this, _chunks, []);
       __privateSet(this, _target3, target);
       __privateSet(this, _chunkSize, target.options?.chunkSize ?? DEFAULT_CHUNK_SIZE);
@@ -1330,7 +1159,6 @@ var Mp4Muxer = (() => {
     }
   };
 
-  // src/muxer.ts
   var GLOBAL_TIMESCALE = 1e3;
   var SUPPORTED_VIDEO_CODECS = ["avc", "hevc", "vp9", "av1"];
   var SUPPORTED_AUDIO_CODECS = ["aac", "opus"];
@@ -1343,7 +1171,6 @@ var Mp4Muxer = (() => {
       __privateAdd(this, _writeHeader);
       __privateAdd(this, _computeMoovSizeUpperBound);
       __privateAdd(this, _prepareTracks);
-      // https://wiki.multimedia.cx/index.php/MPEG-4_Audio
       __privateAdd(this, _generateMpeg4AudioSpecificConfig);
       __privateAdd(this, _createSampleForTrack);
       __privateAdd(this, _addSampleToTrack);
@@ -1360,7 +1187,6 @@ var Mp4Muxer = (() => {
       __privateAdd(this, _audioTrack, null);
       __privateAdd(this, _creationTime, Math.floor(Date.now() / 1e3) + TIMESTAMP_OFFSET);
       __privateAdd(this, _finalizedChunks, []);
-      // Fields for fragmented MP4:
       __privateAdd(this, _nextFragmentNumber, 1);
       __privateAdd(this, _videoSampleQueue, []);
       __privateAdd(this, _audioSampleQueue, []);
@@ -1509,7 +1335,6 @@ var Mp4Muxer = (() => {
         __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
       }
     }
-    /** Finalizes the file, making it ready for use. Must be called after all video and audio chunks have been added. */
     finalize() {
       if (__privateGet(this, _finalized)) {
         throw new Error("Cannot finalize a muxer more than once.");
@@ -1717,7 +1542,6 @@ var Mp4Muxer = (() => {
           rotation: __privateGet(this, _options).video.rotation ?? 0,
           decoderConfig: null
         },
-        // The fallback contains many common frame rates as factors
         timescale: __privateGet(this, _options).video.frameRate ?? 57600,
         samples: [],
         finalizedChunks: [],
@@ -1757,7 +1581,6 @@ var Mp4Muxer = (() => {
         let guessedCodecPrivate = __privateMethod(this, _generateMpeg4AudioSpecificConfig, generateMpeg4AudioSpecificConfig_fn).call(
           this,
           2,
-          // Object type for AAC-LC, since it's the most common
           __privateGet(this, _options).audio.sampleRate,
           __privateGet(this, _options).audio.numberOfChannels
         );
@@ -1811,7 +1634,6 @@ var Mp4Muxer = (() => {
       data,
       size: data.byteLength,
       type,
-      // Will be refined once the next sample comes in
       timescaleUnitsToNextSample: intoTimescale(durationInSeconds, track.timescale)
     };
     return sample;
@@ -1939,7 +1761,6 @@ If you want to offset all timestamps of a track such that the first one is zero,
     if (track.compactlyCodedChunkTable.length === 0 || last(track.compactlyCodedChunkTable).samplesPerChunk !== track.currentChunk.samples.length) {
       track.compactlyCodedChunkTable.push({
         firstChunk: track.finalizedChunks.length,
-        // 1-indexed
         samplesPerChunk: track.currentChunk.samples.length
       });
     }
@@ -2026,7 +1847,6 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 
 </script>
 <script>
-/* ---------- Module: Bus (communication between modules) ---------- */
 const Bus = (() => {
   const map = {};
   return {
@@ -2035,7 +1855,6 @@ const Bus = (() => {
   };
 })();
 
-/* ---------- Module: Store (all asset data, grouped by slot) ---------- */
 const ICONS = {
   play:  '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
@@ -2060,7 +1879,7 @@ const Store = (() => {
     removeSet(id){ const set = sets.find(x => x.id === id); if(!set) return; revoke(set); sets = sets.filter(x => x.id !== id); emit(); },
     setFile(id, key, list){
       const set = sets.find(x => x.id === id), slot = slotOf(key);
-      const f = [...list].find(x => x.type.startsWith(slot.type)); // first valid file; one file per slot
+      const f = [...list].find(x => x.type.startsWith(slot.type));
       if(!set || !f) return;
       if(set.files[key]) URL.revokeObjectURL(set.files[key].url);
       set.files[key] = {id:++fid, name:f.name, size:f.size, url:URL.createObjectURL(f)};
@@ -2075,27 +1894,26 @@ const Store = (() => {
       if(music) URL.revokeObjectURL(music.url);
       music = {id:++fid, name:f.name, size:f.size, url:URL.createObjectURL(f)}; emit();
     },
+    removeMusic(){ if(!music) return; URL.revokeObjectURL(music.url); music = null; emit(); },
     music:() => music,
     sets:() => sets
   };
 })();
 
-/* ---------- Module: BlurBg (meme image, zoomed to cover + blurred + dimmed, used as the comments background) ---------- */
 const BlurBg = (() => {
-  const BLUR = 0.035, DIM = 0.38;                 // blur radius = 3.5% of the frame width, 38% black dim (keeps the comment card readable)
+  const BLUR = 0.035, DIM = 0.38;
   const px = W => W * BLUR;
   const hasFilter = (() => { try{ return 'filter' in CanvasRenderingContext2D.prototype; }catch(e){ return false; } })();
-  /* render(im, W, H) -> W x H canvas, identical look to the live preview */
   function render(im, W, H){
     const out = document.createElement('canvas'); out.width = W; out.height = H;
     const g = out.getContext('2d', {alpha:false});
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    const b = px(W), m = b * 2.5;                                       // draw bigger than the frame so blurred edges never fade to black
+    const b = px(W), m = b * 2.5;
     const rw = W + m * 2, rh = H + m * 2, sc = Math.max(rw / im.naturalWidth, rh / im.naturalHeight);
     const w = im.naturalWidth * sc, h = im.naturalHeight * sc, x = (W - w) / 2, y = (H - h) / 2;
     if(hasFilter){
       g.filter = 'blur(' + b + 'px)'; g.drawImage(im, x, y, w, h); g.filter = 'none';
-    } else {                                                             // fallback (e.g. Safari): repeated down/up-scaling gives a soft blur
+    } else {
       let c = document.createElement('canvas'), k = Math.max(4, Math.round(W / b * 1.2));
       c.width = Math.max(8, Math.round(W / k)); c.height = Math.max(8, Math.round(H / k));
       let cg = c.getContext('2d'); cg.imageSmoothingQuality = 'high'; cg.drawImage(im, x / k, y / k, w / k, h / k);
@@ -2107,7 +1925,6 @@ const BlurBg = (() => {
   return {render, px};
 })();
 
-/* ---------- Module: Timeline (meme clip + comments clip = one video) ---------- */
 const Timeline = (() => {
   const $ = id => document.getElementById(id);
   const SECTIONS = [
@@ -2118,7 +1935,6 @@ const Timeline = (() => {
   const durs = new Map();
   let musDur = 0;
   const wavs = new Map();
-  // silent wav of n seconds (fills the empty tail with a black screen)
   function silentWav(sec){
     const k = sec.toFixed(3); if(wavs.has(k)) return wavs.get(k);
     const sr = 8000, n = Math.max(1, Math.round(sec * sr)), b = new DataView(new ArrayBuffer(44 + n));
@@ -2127,23 +1943,6 @@ const Timeline = (() => {
     b.setUint32(24,sr,true); b.setUint32(28,sr,true); b.setUint16(32,1,true); b.setUint16(34,8,true); w(36,'data'); b.setUint32(40,n,true);
     for(let i = 0; i < n; i++) b.setUint8(44 + i, 128);
     const u = URL.createObjectURL(new Blob([b], {type:'audio/wav'})); wavs.set(k, u); return u;
-  }
-  const REACTION_MIN = 1.5;   // reaction image stays on screen at least this long (seconds); longer audio = longer reaction
-  const padded = new Map();
-  // reaction audio shorter than REACTION_MIN -> copy of it with silence added at the end (so the image stays, in preview and export)
-  async function padAudio(a, sec){
-    const key = a.id + '|' + sec; if(padded.has(key)) return padded.get(key);
-    const buf = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(a.url)).arrayBuffer());
-    const sr = buf.sampleRate, n = Math.ceil(sec * sr), ch = Math.min(2, buf.numberOfChannels), v = new DataView(new ArrayBuffer(44 + n * ch * 2));
-    const w = (o, t) => { for(let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
-    w(0,'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,ch,true);
-    v.setUint32(24,sr,true); v.setUint32(28,sr * ch * 2,true); v.setUint16(32,ch * 2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n * ch * 2,true);
-    const data = []; for(let c = 0; c < ch; c++) data.push(buf.getChannelData(c));
-    for(let i = 0; i < n; i++) for(let c = 0; c < ch; c++){
-      const x = i < buf.length ? Math.max(-1, Math.min(1, data[c][i])) : 0;
-      v.setInt16(44 + (i * ch + c) * 2, x < 0 ? x * 32768 : x * 32767, true);
-    }
-    const u = URL.createObjectURL(new Blob([v], {type:'audio/wav'})); padded.set(key, u); return u;
   }
   let segs = [], token = 0;
 
@@ -2163,21 +1962,18 @@ const Timeline = (() => {
       for(const sec of SECTIONS){
         const im = sets[n].files[sec.img], au = sets[n].files[sec.audio];
         if(!im || !au) continue;
-        let d = await getDur(au), aurl = au.url;
-        if(d > 0 && sec.cls === 'reaction' && d < REACTION_MIN){   // too short: pad with silence up to the minimum
-          try{ aurl = await padAudio(au, REACTION_MIN); d = REACTION_MIN; }catch(e){}
-        }
+        const d = await getDur(au);
         if(d > 0){
-          const seg = {name:'Asset ' + (n+1) + ' \u00b7 ' + sec.name, short:'#' + (n+1) + ' ' + sec.name, cls:sec.cls, img:im.url, audio:aurl, dur:d};
-          if(sec.cls === 'comments' && sets[n].files.memeImage) { seg.img2 = sets[n].files.memeImage.url; seg.bgImg = seg.img2; }   // meme image sits right above the comment image
+          const seg = {name:'Asset ' + (n+1) + ' \u00b7 ' + sec.name, short:'#' + (n+1) + ' ' + sec.name, cls:sec.cls, img:im.url, audio:au.url, dur:d};
+          if(sec.cls === 'comments' && sets[n].files.memeImage) { seg.img2 = sets[n].files.memeImage.url; seg.bgImg = seg.img2; }
           next.push(seg);
         }
       }
     }
-    if(my !== token) return; // a newer build started
+    if(my !== token) return;
     let t = 0; next.forEach(x => { x.start = t; t += x.dur; });
-    if(next.length && musDur > t + 0.01){   // video shorter than the music: the 1st image stays on screen
-      const last = next[0];   // tail keeps showing the 1st image (first meme image)
+    if(next.length && musDur > t + 0.01){
+      const last = next[0];
       next.push({name:last.name, short:last.short, cls:last.cls, img:last.img, audio:silentWav(musDur - t), dur:musDur - t, start:t, gap:true});
       t = musDur;
     }
@@ -2188,21 +1984,19 @@ const Timeline = (() => {
   Bus.on('assets:changed', build);
 })();
 
-/* ---------- Module: Assets UI (each "Add Memes" click = one asset of 4 files) ---------- */
 const AssetsUI = (() => {
   const addBtn = document.getElementById('addBtn'), setsEl = document.getElementById('sets');
   const size = b => b > 1e6 ? (b/1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b/1e3)) + ' KB';
 
-  let expandedId = null;        // only one asset is fully shown at a time
-  const seen = new Set();       // asset ids already rendered once
-  const wasReady = new Map();   // asset id -> was it complete last render
+  let expandedId = null;
+  const seen = new Set();
+  const wasReady = new Map();
   const musInput = document.getElementById('musInput');
-  addBtn.onclick = () => {
-    if(!Store.music()){ musInput.click(); return; }   // step 1: background music
-    Store.addSet(); setsEl.scrollTop = setsEl.scrollHeight;
-  };
+  const musBtn = document.getElementById('musBtn'), musChip = document.getElementById('musChip'), musName = document.getElementById('musName');
+  addBtn.onclick = () => { Store.addSet(); setsEl.scrollTop = setsEl.scrollHeight; };
+  musBtn.onclick = () => musInput.click();
+  document.getElementById('musRemove').onclick = () => Store.removeMusic();
   musInput.onchange = () => { Store.setMusic(musInput.files); musInput.value = ''; };
-  // stop the browser from opening a file if it is accidentally dropped on the page
   ['dragover','drop'].forEach(e => window.addEventListener(e, ev => ev.preventDefault()));
 
   function slotEl(set, slot){
@@ -2227,18 +2021,19 @@ const AssetsUI = (() => {
   }
 
   function render(sets){
-    // lock "Add Assets" until every existing asset has all its files
-    const hasMusic = !!Store.music();
-    addBtn.textContent = hasMusic ? '+ Add Assets' : '+ Add Music';
+    const music = Store.music();
+    musBtn.textContent = music ? 'Replace Music' : '+ Add Music';
+    musBtn.title = 'Background music (plays at 30% volume)';
+    musChip.hidden = !music;
+    musName.textContent = music ? '\uD83C\uDFB5 ' + music.name : '';
     const allReady = sets.every(set => SLOTS.every(sl => set.files[sl.key]));
-    addBtn.disabled = hasMusic && !allReady;
-    addBtn.title = !hasMusic ? 'Upload 30s background music (plays at 30% volume)' : (allReady ? '' : 'Upload all files of the current asset first');
+    addBtn.disabled = !allReady;
+    addBtn.title = allReady ? '' : 'Upload all files of the current asset first';
     setsEl.innerHTML = '';
-    // update which asset is open before drawing anything
     sets.forEach(set => {
       const ready = SLOTS.every(sl => set.files[sl.key]);
-      if(!seen.has(set.id)){ seen.add(set.id); expandedId = set.id; } // a new asset opens
-      if(wasReady.get(set.id) === false && ready && expandedId === set.id) expandedId = null; // a finished asset collapses
+      if(!seen.has(set.id)){ seen.add(set.id); expandedId = set.id; }
+      if(wasReady.get(set.id) === false && ready && expandedId === set.id) expandedId = null;
       wasReady.set(set.id, ready);
     });
     sets.forEach((set, n) => {
@@ -2265,11 +2060,10 @@ const AssetsUI = (() => {
   render(Store.sets());
 })();
 
-/* ---------- Module: Exporter (MP4 / H.264 / 1080x1920 / 30 fps / 12 Mbps CBR) ---------- */
 const Exporter = (() => {
   const EXPORT = {
-    width:1080, height:1920, fps:30,
-    videoBitrate:12000000,            // 12 Mbps
+    width:1080, height:1920, fps:60,
+    videoBitrate:12000000,
     audioBitrate:192000, sampleRate:48000, channels:2,
     filename:'shorts.mp4'
   };
@@ -2300,7 +2094,6 @@ const Exporter = (() => {
     return null;
   }
 
-  // mix every segment's audio into one stereo timeline
   async function buildAudio(list, total){
     const sr = EXPORT.sampleRate, n = Math.ceil(total * sr);
     const L = new Float32Array(n), R = new Float32Array(n);
@@ -2313,7 +2106,7 @@ const Exporter = (() => {
       if(len > 0){ L.set(a.subarray(0, len), off); R.set(b.subarray(0, len), off); }
     }
     const m = Store.music();
-    if(m){   // background music at 30% volume, from t=0
+    if(m){
       const G = 0.3, buf = await ctx.decodeAudioData((await (await fetch(m.url)).arrayBuffer()));
       const a = buf.getChannelData(0), b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a, len = Math.min(a.length, n);
       for(let i = 0; i < len; i++){ L[i] += a[i] * G; R[i] += b[i] * G; }
@@ -2332,16 +2125,14 @@ const Exporter = (() => {
       const vcfg = await pickVideoConfig(); if(!vcfg) throw new Error('H.264 encoding is not supported in this browser');
       const acfg = await pickAudioConfig(); if(!acfg) throw new Error('Audio encoding is not supported in this browser');
 
-      // load everything first, so nothing depends on the uploaded files afterwards
       const overlayEl = document.querySelector('.overlay');
       const ovImg = await loadImg(overlayEl.src);
       const imgs = await Promise.all(list.map(s => s.img ? loadImg(s.img) : null));
       const imgs2 = await Promise.all(list.map(s => s.img2 ? loadImg(s.img2) : null));
-      const bgs = list.map((s, i) => s.bgImg && imgs2[i] ? BlurBg.render(imgs2[i], W, H) : null);   // blurred meme backgrounds, rendered once
+      const bgs = list.map((s, i) => s.bgImg && imgs2[i] ? BlurBg.render(imgs2[i], W, H) : null);
       const audio = await buildAudio(list, total);
       progress(0.05); await tick();
 
-      // same layout rules as the preview
       const ow = W * cssNum('--overlay-width') / 100, oh = ow * ovImg.naturalHeight / ovImg.naturalWidth;
       const ox = (W - ow) / 2, oy = H * cssNum('--overlay-top') / 100;
       const minTop = oy + oh + H * cssNum('--overlay-gap') / 100;
@@ -2349,7 +2140,7 @@ const Exporter = (() => {
       const g = canvas.getContext('2d', {alpha:false});
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       const drawSeg = i => {
-        if(!imgs[i]){ g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(ovImg, ox, oy, ow, oh); return; }   // empty tail = black screen, overlay stays
+        if(!imgs[i]){ g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(ovImg, ox, oy, ow, oh); return; }
         const im = imgs[i], nw = im.naturalWidth, nh = im.naturalHeight;
         const maxBottom = H;
         let sc = Math.min(W / nw, H / nh), w = nw * sc, h = nh * sc;
@@ -2357,10 +2148,10 @@ const Exporter = (() => {
         const top = Math.max(minTop, Math.min((H - h) / 2, maxBottom - h));
         const sg = list[i];
         g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-        if(bgs[i]) g.drawImage(bgs[i], 0, 0);   // blurred meme image background
+        if(bgs[i]) g.drawImage(bgs[i], 0, 0);
         g.drawImage(im, W / 2 - w / 2, top, w, h);
-        if(imgs2[i]){ const h2 = imgs2[i].naturalHeight * (W / imgs2[i].naturalWidth); g.drawImage(imgs2[i], 0, top - h2, W, h2); }   // meme image right above the comment image
-        if(sg.cls !== 'comments') g.drawImage(ovImg, ox, oy, ow, oh);   // no header overlay during comments
+        if(imgs2[i]){ const h2 = imgs2[i].naturalHeight * (W / imgs2[i].naturalWidth); g.drawImage(imgs2[i], 0, top - h2, W, h2); }
+        if(sg.cls !== 'comments') g.drawImage(ovImg, ox, oy, ow, oh);
       };
 
       const muxer = new Mp4Muxer.Muxer({
@@ -2370,7 +2161,6 @@ const Exporter = (() => {
         fastStart: 'in-memory'
       });
 
-      // ---- video ----
       venc = new VideoEncoder({output:(c, m) => muxer.addVideoChunk(c, m), error:e => { fatal = e; }});
       venc.configure(vcfg);
       const nFrames = Math.ceil(total * fps);
@@ -2389,7 +2179,6 @@ const Exporter = (() => {
       }
       await venc.flush(); if(fatal) throw fatal;
 
-      // ---- audio ----
       progress(0.86); await tick();
       aenc = new AudioEncoder({output:(c, m) => muxer.addAudioChunk(c, m), error:e => { fatal = e; }});
       aenc.configure(acfg.cfg);

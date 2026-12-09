@@ -46,9 +46,9 @@ const CaptionsUI = (() => {
     const row = document.createElement('div'); row.className = 'cap-row';
     row.innerHTML =
       '<div class="cap-times">' +
-        '<input class="cap-in" inputmode="decimal" autocomplete="off" placeholder="00:00" aria-label="Caption ' + n + ' start time">' +
-        '<span>to</span>' +
-        '<input class="cap-in" inputmode="decimal" autocomplete="off" placeholder="00:00" aria-label="Caption ' + n + ' end time">' +
+        '<input class="cap-in" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Caption ' + n + ' start time (ms)">' +
+        '<span>ms to</span>' +
+        '<input class="cap-in" inputmode="decimal" autocomplete="off" placeholder="1000" aria-label="Caption ' + n + ' end time (ms)">' +
         '<button type="button" class="rm cap-x" aria-label="Remove caption ' + n + '">\u2715</button>' +
       '</div>' +
       '<input class="cap-in cap-text" autocomplete="off" placeholder="Caption text (a word or two)" aria-label="Caption ' + n + ' text">' +
@@ -91,7 +91,7 @@ const CaptionsUI = (() => {
 
   Bus.on('timeline:changed', segs => {
     const total = segs.reduce((m, s) => Math.max(m, s.start + s.dur), 0);
-    lenEl.textContent = total > 0 ? 'Video length: ' + Captions.fmtTime(total) + ' (captions after this are cut off)' : 'Video length appears after you complete an asset in Upload Assets.';
+    lenEl.textContent = total > 0 ? 'Video length: ' + Captions.fmtTime(total) + ' ms (captions after this are cut off)' : 'Video length appears after you complete an asset in Upload Assets.';
   });
 
   Captions.addItem(); renderRows(); showValues();

@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shorts Auto Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -19,6 +22,7 @@
           <button type="button" data-tab="assets" aria-current="true">Upload Assets</button>
           <button type="button" data-tab="comments">Comments</button>
           <button type="button" data-tab="pattern">Pattern Interrupt</button>
+          <button type="button" data-tab="captions">Captions</button>
         </div>
       </div>
       <div class="tab-panel" data-panel="assets">
@@ -118,6 +122,30 @@
           <button type="button" class="rm cm-reset" id="cpReset">Reset to default</button>
         </div>
       </div>
+      <div class="tab-panel" data-panel="captions" hidden>
+        <div class="cap-list" id="capList"></div>
+        <button class="add-btn cap-add" id="capAdd" type="button">+ Add Caption</button>
+        <p class="cp-note cap-len" id="capLen"></p>
+        <canvas class="cm-canvas" id="capCanvas" width="1080" height="1920" aria-label="Captions preview (black screen with header)"></canvas>
+        <p class="cp-note">Preview is only a black screen with the header and a sample of your caption. The exported video shows each caption at its set time.</p>
+        <div class="control">
+          <div class="control-head"><label for="capSize">Text size</label><output id="capSizeVal"></output></div>
+          <div class="control-row">
+            <button type="button" class="rm" data-ckey="size" data-cstep="-0.5" aria-label="Smaller text">&minus;</button>
+            <input type="range" id="capSize" min="6" max="30" step="0.5">
+            <button type="button" class="rm" data-ckey="size" data-cstep="0.5" aria-label="Bigger text">+</button>
+          </div>
+        </div>
+        <div class="control">
+          <div class="control-head"><label for="capPos">Position (&minus; top &nbsp;&middot;&nbsp; + bottom)</label><output id="capPosVal"></output></div>
+          <div class="control-row">
+            <button type="button" class="rm" data-ckey="pos" data-cstep="-1" aria-label="Move text up">&minus;</button>
+            <input type="range" id="capPos" min="5" max="95" step="1">
+            <button type="button" class="rm" data-ckey="pos" data-cstep="1" aria-label="Move text down">+</button>
+          </div>
+        </div>
+        <button type="button" class="rm cm-reset" id="capReset">Reset to default</button>
+      </div>
       <img hidden class="overlay" alt="">
     </section>
   </main>
@@ -131,9 +159,11 @@
 <script src="js/frame.js"></script>
 <script src="js/timeline.js"></script>
 <script src="js/assets-ui.js"></script>
+<script src="js/captions.js"></script>
 <script src="js/exporter.js"></script>
 <script src="js/comments-ui.js"></script>
 <script src="js/pattern-ui.js"></script>
+<script src="js/captions-ui.js"></script>
 <script src="js/tabs.js"></script>
 </body>
 </html>

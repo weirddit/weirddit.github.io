@@ -77,6 +77,7 @@ const Exporter = (() => {
 
       // Pattern interrupt: runs from t = 0, in parallel with the video (adds no time).
       // Phase 1: zoom -> Normal Value over PI.dur (user-set). Phase 2: Normal Value -> 0 over the rest of Asset 1's meme audio.
+      // Both phases are cubic Hermite curves that share the same speed at the junction, so there is no slow-down/stall between them.
       const piOn = PI.zoom !== 0, piWhole = PI.target !== 'meme';
       const sZ = 1 + PI.zoom / 100;
       const nv = Math.min(Math.max(0, PI.zoom), Math.max(Math.min(0, PI.zoom), PI.normal || 0));
@@ -84,11 +85,21 @@ const Exporter = (() => {
       const audioEnd = list.length && list[0].cls === 'meme' ? list[0].dur : 0;
       const rem = nv !== 0 ? Math.max(0, audioEnd - PI.dur) : 0;
       const piEnd = PI.dur + rem;
+      const twoPhase = nv !== 0 && nv !== PI.zoom && rem > 0;
+      const herm = (p, y0, y1, m0, m1, T) => {
+        const p2 = p * p, p3 = p2 * p;
+        return (2 * p3 - 3 * p2 + 1) * y0 + (p3 - 2 * p2 + p) * T * m0 + (-2 * p3 + 3 * p2) * y1 + (p3 - p2) * T * m1;
+      };
+      let vJ = 0, m1a = 0, m2a = 0;
+      if(twoPhase){
+        m1a = (sN - sZ) / PI.dur; m2a = (1 - sN) / rem;
+        vJ = 2 * m1a * m2a / (m1a + m2a);   // harmonic mean of both average speeds: monotone, no overshoot, no stall
+      }
       const scaleAt = t => {
-        if(t < PI.dur) return sZ + (sN - sZ) * (1 - Math.pow(1 - t / PI.dur, 3));
-        if(nv === 0 || rem <= 0 || t >= piEnd) return 1;
-        const p = (t - PI.dur) / rem;
-        return sN + (1 - sN) * (p * p * (3 - 2 * p));
+        if(t >= piEnd) return 1;
+        if(!twoPhase) return herm(t / piEnd, sZ, 1, 3 * (1 - sZ) / piEnd, 0, piEnd);          // one smooth ease-out to 0
+        if(t < PI.dur) return herm(t / PI.dur, sZ, sN, 3 * m1a, vJ, PI.dur);                   // zoom -> Normal Value
+        return herm((t - PI.dur) / rem, sN, 1, vJ, 0, rem);                                    // Normal Value -> 0
       };
       let baseCv = null, baseG = null;
       if(piOn && piWhole){ baseCv = document.createElement('canvas'); baseCv.width = W; baseCv.height = H; baseG = baseCv.getContext('2d', {alpha:false}); }

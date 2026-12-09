@@ -18,10 +18,19 @@ const CommentsUI = (() => {
   }
   const redraw = () => { if(!raf) raf = requestAnimationFrame(draw); };
 
+  function applyShiftLimits(){
+    shift.max = 0; shift.step = 0.1;
+    if(!images){ shift.min = Math.min(0, current.adjust.shift); return; } // limits unknown until images load
+    const min = Math.floor(Frame.shiftMin(canvas.width, canvas.height, images.comment, images.meme, images.header) * 10) / 10;
+    shift.min = min;
+    current.adjust.shift = Math.min(0, Math.max(min, current.adjust.shift));
+  }
+
   function showValues(){
     const a = current.adjust;
+    applyShiftLimits();
     shift.value = a.shift; blur.value = a.blur;
-    shiftVal.textContent = a.shift === 0 ? 'Default' : Math.abs(a.shift) + (a.shift > 0 ? ' up' : ' down');
+    shiftVal.textContent = a.shift === 0 ? 'Default' : Math.abs(a.shift).toFixed(1).replace(/\.0$/, '') + ' down';
     blurVal.textContent = a.blur;
   }
 
@@ -35,7 +44,7 @@ const CommentsUI = (() => {
         [set.files.memeImage.url, set.files.commentImage.url, document.querySelector('.overlay').src].map(Frame.loadImg));
       if(my !== token) return;
       images = {meme, comment, header};
-      redraw();
+      showValues(); redraw();
     }catch(e){ if(my === token) console.error(e); }
   }
 

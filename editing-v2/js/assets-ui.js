@@ -39,7 +39,7 @@ const AssetsUI = (() => {
     musBtn.textContent = music ? 'Replace Music' : '+ Add Music';
     musBtn.title = 'Background music (plays at 30% volume)';
     musChip.hidden = !music;
-    musName.textContent = music ? '\uD83C\uDFB5 ' + music.name : '';
+    musName.textContent = music ? '\u266A ' + music.name : '';
     const allReady = sets.every(set => SLOTS.every(sl => set.files[sl.key]));
     addBtn.disabled = !allReady;
     addBtn.title = allReady ? '' : 'Upload all files of the current asset first';
@@ -55,7 +55,7 @@ const AssetsUI = (() => {
       const open = expandedId === set.id;
       const card = document.createElement('div'); card.className = 'set' + (open ? '' : ' collapsed');
       const head = document.createElement('div'); head.className = 'set-head';
-      head.innerHTML = '<b>Asset ' + (n+1) + '</b><span class="status' + (ready ? ' ready' : '') + '" title="' + (ready ? 'Ready' : 'Incomplete') + '">' + (ready ? '🍿' : '⏳') + '</span>';
+      head.innerHTML = '<b>Asset ' + (n+1) + '</b><span class="status' + (ready ? ' ready' : '') + '" title="' + (ready ? 'Ready' : 'Incomplete') + '">' + (ready ? '\u2713 Ready' : 'Incomplete') + '</span>';
       const rm = document.createElement('button'); rm.className = 'rm'; rm.textContent = 'Remove';
       rm.onclick = () => Store.removeSet(set.id);
       const tog = document.createElement('button'); tog.className = 'rm'; tog.textContent = open ? 'Hide' : 'Show';

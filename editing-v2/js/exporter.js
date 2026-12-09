@@ -54,6 +54,7 @@ const Exporter = (() => {
 
   async function run(){
     const list = segs.map(s => ({...s}));
+    const PI = {...Store.pattern()};
     const total = list.reduce((m, s) => Math.max(m, s.start + s.dur), 0);
     const W = EXPORT.width, H = EXPORT.height, fps = EXPORT.fps;
     let venc = null, aenc = null, fatal = null;
@@ -72,7 +73,14 @@ const Exporter = (() => {
 
       const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
       const g = canvas.getContext('2d', {alpha:false});
-      const drawSeg = i => Frame.draw(g, W, H, {im:imgs[i], im2:imgs2[i], bg:bgs[i], header:ovImg, cls:list[i].cls, shift:list[i].adjust ? list[i].adjust.shift : 0});
+      const drawSeg = (i, ctx = g, memeScale = 1) => Frame.draw(ctx, W, H, {im:imgs[i], im2:imgs2[i], bg:bgs[i], header:ovImg, cls:list[i].cls, shift:list[i].adjust ? list[i].adjust.shift : 0, memeScale});
+
+      // Pattern interrupt: runs from t = 0, in parallel with the video (adds no time), eases back to normal over PI.dur seconds.
+      const piOn = PI.zoom !== 0, piWhole = PI.target !== 'meme';
+      const s0 = 1 + PI.zoom / 100;
+      const scaleAt = t => t >= PI.dur ? 1 : s0 + (1 - s0) * (1 - Math.pow(1 - t / PI.dur, 3));
+      let baseCv = null, baseG = null;
+      if(piOn && piWhole){ baseCv = document.createElement('canvas'); baseCv.width = W; baseCv.height = H; baseG = baseCv.getContext('2d', {alpha:false}); }
 
       const muxer = new Mp4Muxer.Muxer({
         target: new Mp4Muxer.ArrayBufferTarget(),
@@ -84,13 +92,24 @@ const Exporter = (() => {
       venc = new VideoEncoder({output:(c, m) => muxer.addVideoChunk(c, m), error:e => { fatal = e; }});
       venc.configure(vcfg);
       const nFrames = Math.ceil(total * fps);
-      let cur = -1, key = true;
+      let cur = -1, key = true, wasActive = false;
       for(let i = 0; i < nFrames; i++){
         if(fatal) throw fatal;
         const t = i / fps;
         let si = Math.max(cur, 0);
         while(si + 1 < list.length && list[si + 1].start <= t + 1e-9) si++;
-        if(si !== cur){ cur = si; key = true; drawSeg(si); }
+        const segChanged = si !== cur;
+        if(segChanged){ cur = si; key = true; }
+        // whole screen: any frame while animating; meme only: only while Asset 1's meme screen is showing
+        const active = piOn && t < PI.dur - 1e-9 && (piWhole || (si === 0 && list[0].cls === 'meme'));
+        const sc = active ? scaleAt(t) : 1;
+        if(piOn && piWhole){
+          if(segChanged) drawSeg(si, baseG);
+          if(segChanged || active || wasActive) Frame.drawScaled(g, baseCv, W, H, sc);
+        } else if(segChanged || active || wasActive){
+          drawSeg(si, g, sc);
+        }
+        wasActive = active;
         const frame = new VideoFrame(canvas, {timestamp:Math.round(i * 1e6 / fps), duration:Math.round(1e6 / fps)});
         venc.encode(frame, {keyFrame: key || i % (fps * 2) === 0});
         frame.close(); key = false;

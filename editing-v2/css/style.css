@@ -90,3 +90,9 @@ button:disabled{cursor:not-allowed}
 .control-row input::-moz-range-track{height:8px;border-radius:8px;background:var(--blue)}
 .control-row input::-moz-range-thumb{width:20px;height:20px;border:3px solid var(--cyan);border-radius:50%;background:var(--white)}
 .cm-reset{width:100%;min-height:46px}
+
+.drag-h{width:34px;min-height:36px;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--sky);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.drag-h:hover:not(:disabled){background:var(--sky);color:var(--black)}
+.drag-h:disabled{opacity:.3;cursor:not-allowed}
+.set.dragging{position:relative;z-index:5;background:var(--black);border-color:var(--white);box-shadow:0 8px 28px rgba(30,144,255,.55);will-change:transform}
+body.dragging-set,body.dragging-set *{cursor:grabbing !important;-webkit-user-select:none;user-select:none}

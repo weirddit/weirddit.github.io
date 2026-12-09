@@ -37,7 +37,30 @@
       </button>
       <div class="dl-note" id="dlNote"></div>
       </div>
-      <div class="tab-panel" data-panel="comments" hidden></div>
+      <div class="tab-panel" data-panel="comments" hidden>
+        <div class="cm-empty" id="cmEmpty">Complete an asset in Upload Assets to preview its comments screen.</div>
+        <div id="cmEditor" hidden>
+          <label class="cm-pick">Asset <select id="cmSelect"></select></label>
+          <canvas class="cm-canvas" id="cmCanvas" width="1080" height="1920" aria-label="Comments screen preview"></canvas>
+          <div class="control">
+            <div class="control-head"><label for="cmShift">Meme image position (down ↔ up)</label><output id="cmShiftVal"></output></div>
+            <div class="control-row">
+              <button type="button" class="rm" data-key="shift" data-step="-1" aria-label="Move meme image down">−</button>
+              <input type="range" id="cmShift" min="-30" max="30" step="1">
+              <button type="button" class="rm" data-key="shift" data-step="1" aria-label="Move meme image up">+</button>
+            </div>
+          </div>
+          <div class="control">
+            <div class="control-head"><label for="cmBlur">Background blur</label><output id="cmBlurVal"></output></div>
+            <div class="control-row">
+              <button type="button" class="rm" data-key="blur" data-step="-1" aria-label="Less blur">−</button>
+              <input type="range" id="cmBlur" min="0" max="100" step="1">
+              <button type="button" class="rm" data-key="blur" data-step="1" aria-label="More blur">+</button>
+            </div>
+          </div>
+          <button type="button" class="rm cm-reset" id="cmReset">Reset to default</button>
+        </div>
+      </div>
       <img hidden class="overlay" alt="">
     </section>
   </main>
@@ -48,9 +71,11 @@
 <script src="js/app.js"></script>
 <script src="js/store.js"></script>
 <script src="js/blur-bg.js"></script>
+<script src="js/frame.js"></script>
 <script src="js/timeline.js"></script>
 <script src="js/assets-ui.js"></script>
 <script src="js/exporter.js"></script>
+<script src="js/comments-ui.js"></script>
 <script src="js/tabs.js"></script>
 </body>
 </html>

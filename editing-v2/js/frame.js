@@ -29,7 +29,7 @@ const Frame = (() => {
     return -(Math.max(0, -defaultY) / H * 100);
   }
 
-  function draw(g, W, H, {im, im2, bg, header, cls, shift = 0}){
+  function draw(g, W, H, {im, im2, bg, header, cls, shift = 0, memeScale = 1}){
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     if(!im){
@@ -39,7 +39,11 @@ const Frame = (() => {
     }
     const L = layout(W, H, im, im2, header);
     if(bg) g.drawImage(bg, 0, 0);
-    g.drawImage(im, W / 2 - L.w / 2, L.top, L.w, L.h);
+    if(cls === 'meme' && memeScale !== 1){
+      // pattern interrupt on the meme image only: scale around the image's own centre
+      const w = L.w * memeScale, h = L.h * memeScale;
+      g.drawImage(im, W / 2 - w / 2, L.top + L.h / 2 - h / 2, w, h);
+    } else g.drawImage(im, W / 2 - L.w / 2, L.top, L.w, L.h);
     if(im2){
       // 0 = default (max up); moving down only; clamp so meme top never goes below the screen top
       const sh = Math.min(0, Math.max(shiftMin(W, H, im, im2, header), shift));
@@ -53,5 +57,12 @@ const Frame = (() => {
     if(cls !== 'comments') g.drawImage(header, L.ox, L.oy, L.ow, L.oh);
   }
 
-  return {draw, loadImg, shiftMin};
+  // Pattern interrupt on the whole screen: draw an already-rendered frame scaled around the screen centre.
+  function drawScaled(g, base, W, H, s){
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.drawImage(base, W / 2 - W * s / 2, H / 2 - H * s / 2, W * s, H * s);
+  }
+
+  return {draw, drawScaled, loadImg, shiftMin};
 })();

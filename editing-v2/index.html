@@ -66,7 +66,7 @@
         <div class="cm-empty" id="cpEmpty">Upload the meme image of Asset 1 in Upload Assets to preview the pattern interrupt.</div>
         <div id="cpEditor" hidden>
           <canvas class="cm-canvas" id="cpCanvas" width="1080" height="1920" aria-label="Pattern interrupt preview (Asset 1 meme screen)"></canvas>
-          <p class="cp-note">Preview shows the first frame of Asset 1&rsquo;s meme screen (no audio). The zoom eases back to normal only in the exported video. After reaching the Normal Value it drifts to 0 over the rest of the meme audio.</p>
+          <p class="cp-note">Preview shows the first frame of Asset 1&rsquo;s meme screen (no audio). The zoom, motion blur and the return to normal appear only in the exported video. After reaching the Normal Value it drifts to 0 over the rest of the meme audio.</p>
           <div class="control">
             <div class="control-head"><label for="cpZoom">Zoom (− out &nbsp;·&nbsp; + in)</label><output id="cpZoomVal"></output></div>
             <div class="control-row">
@@ -97,6 +97,14 @@
               <button type="button" class="rm" data-pstep="-0.1" data-pkey="dur" aria-label="Shorter">−</button>
               <div class="range-wrap"><input type="range" id="cpDur" min="0.1" max="1" step="0.1" value="1"></div>
               <button type="button" class="rm" data-pstep="0.1" data-pkey="dur" aria-label="Longer">+</button>
+            </div>
+          </div>
+          <div class="control" id="cpBlurBox">
+            <div class="control-head"><label for="cpBlur">Motion blur (zoom phase)</label><output id="cpBlurVal"></output></div>
+            <div class="control-row">
+              <button type="button" class="rm" data-pstep="-5" data-pkey="blur" aria-label="Less motion blur">−</button>
+              <div class="range-wrap"><input type="range" id="cpBlur" min="0" max="100" step="5" value="50"></div>
+              <button type="button" class="rm" data-pstep="5" data-pkey="blur" aria-label="More motion blur">+</button>
             </div>
           </div>
           <div class="control">

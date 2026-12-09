@@ -11,25 +11,19 @@ const Captions = (() => {
   const addItem = (start = '') => { const it = {id:++uid, start, end:'', text:''}; items.push(it); return it; };
   const removeItem = id => { const i = items.findIndex(x => x.id === id); if(i >= 0) items.splice(i, 1); };
 
-  // "mm:ss", "mm:ss.s" or plain seconds -> seconds (NaN if invalid)
+  // milliseconds ("1000" = 1 s, "1500ms" also fine) -> seconds (NaN if invalid)
   function parseTime(v){
-    const s = String(v == null ? '' : v).trim().replace(',', '.');
-    let m = s.match(/^(\d+):([0-5]?\d(?:\.\d+)?)$/);
-    if(m) return +m[1] * 60 + parseFloat(m[2]);
-    if(/^\d+(?:\.\d+)?$/.test(s)) return parseFloat(s);
-    return NaN;
+    const m = String(v == null ? '' : v).trim().match(/^(\d+(?:\.\d+)?)\s*(?:ms)?$/i);
+    return m ? parseFloat(m[1]) / 1000 : NaN;
   }
-  function fmtTime(sec){
-    sec = Math.max(0, sec || 0);
-    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-  }
+  const fmtTime = sec => String(Math.round(Math.max(0, sec || 0) * 1000));   // seconds -> ms text
+
   // '' = fine (or completely empty row), otherwise a short message
   function check(it){
     if(!it.start.trim() && !it.end.trim() && !it.text.trim()) return '';
     const a = parseTime(it.start), b = parseTime(it.end);
-    if(isNaN(a)) return 'Start time is not valid. Use mm:ss, e.g. 00:05';
-    if(isNaN(b)) return 'End time is not valid. Use mm:ss, e.g. 00:08';
+    if(isNaN(a)) return 'Start time is not valid. Use milliseconds, e.g. 1000 (= 1 s)';
+    if(isNaN(b)) return 'End time is not valid. Use milliseconds, e.g. 3000 (= 3 s)';
     if(b <= a) return 'End time must be after start time';
     if(!it.text.trim()) return 'Add the caption text';
     return '';

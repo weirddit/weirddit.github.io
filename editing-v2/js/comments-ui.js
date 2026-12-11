@@ -2,6 +2,7 @@ const CommentsUI = (() => {
   const $ = id => document.getElementById(id);
   const empty = $('cmEmpty'), editor = $('cmEditor'), select = $('cmSelect'), canvas = $('cmCanvas');
   const shift = $('cmShift'), blur = $('cmBlur'), shiftVal = $('cmShiftVal'), blurVal = $('cmBlurVal');
+  const flash = $('cmFlash'), flashVal = $('cmFlashVal'), TR = Store.transition();
   const g = canvas.getContext('2d', {alpha:false});
   let current = null, images = null, bg = null, bgBlur = null, token = 0, raf = 0;
 
@@ -33,6 +34,14 @@ const CommentsUI = (() => {
     shiftVal.textContent = a.shift === 0 ? 'Default' : Math.abs(a.shift).toFixed(1).replace(/\.0$/, '') + ' down';
     blurVal.textContent = a.blur;
   }
+
+  // White flash length (global, frames per side). Shown as "14 + 14 = 28 frames (0.47 s)".
+  function showFlash(){
+    const n = TR.frames, fps = Exporter.fps;
+    flash.value = n;
+    flashVal.textContent = n ? n + ' + ' + n + ' = ' + (2 * n) + ' frames (' + (2 * n / fps).toFixed(2) + ' s)' : 'Off';
+  }
+  function setFlash(v){ TR.frames = Math.round(Math.min(+flash.max, Math.max(+flash.min, v))); showFlash(); }
 
   async function open(set){
     const my = ++token;
@@ -73,6 +82,8 @@ const CommentsUI = (() => {
   document.querySelectorAll('[data-step]').forEach(b => {
     b.onclick = () => { if(current) change(b.dataset.key, current.adjust[b.dataset.key] + +b.dataset.step); };
   });
+  flash.oninput = () => setFlash(+flash.value);
+  document.querySelectorAll('[data-tstep]').forEach(b => { b.onclick = () => setFlash(TR.frames + +b.dataset.tstep); });
   $('cmReset').onclick = () => {
     if(!current) return;
     Object.assign(current.adjust, Store.defaultAdjust());
@@ -80,5 +91,6 @@ const CommentsUI = (() => {
   };
 
   Bus.on('assets:changed', render);
+  showFlash();
   render();
 })();

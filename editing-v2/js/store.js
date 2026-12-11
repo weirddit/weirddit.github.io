@@ -3,6 +3,8 @@ const Store = (() => {
   const defaultAdjust = () => ({shift:0, blur:35});
   const defaultPattern = () => ({zoom:0, normal:0, dur:1, blur:50, target:'screen'}); // zoom: -50..50 (%), normal: value between 0 and zoom, dur: 0.1..1 s, blur: 0..100 (motion blur strength, phase 1 only), target: 'screen' | 'meme'
   const pattern = defaultPattern();
+  const defaultTransition = () => ({frames:14}); // white flash between Comments -> Reaction: frames per side (fade in = fade out), 0 = off
+  const transition = defaultTransition();
   const emit = () => Bus.emit('assets:changed', sets);
   const slotOf = k => SLOTS.find(x => x.key === k);
   const revoke = set => Object.values(set.files).forEach(f => URL.revokeObjectURL(f.url));
@@ -41,7 +43,9 @@ const Store = (() => {
     },
     defaultAdjust,
     defaultPattern,
+    defaultTransition,
     pattern:() => pattern,
+    transition:() => transition,
     music:() => music,
     sets:() => sets
   };

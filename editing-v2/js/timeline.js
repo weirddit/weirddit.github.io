@@ -37,7 +37,7 @@ const Timeline = (() => {
         if(!im || !au) continue;
         const d = await getDur(au);
         if(d > 0){
-          const seg = {name:'Asset ' + (n+1) + ' \u00b7 ' + sec.name, short:'#' + (n+1) + ' ' + sec.name, cls:sec.cls, img:im.url, audio:au.url, dur:d};
+          const seg = {asset:n, name:'Asset ' + (n+1) + ' \u00b7 ' + sec.name, short:'#' + (n+1) + ' ' + sec.name, cls:sec.cls, img:im.url, audio:au.url, dur:d};
           if(sec.cls === 'comments' && sets[n].files.memeImage) { seg.img2 = sets[n].files.memeImage.url; seg.bgImg = seg.img2; seg.adjust = sets[n].adjust; }
           next.push(seg);
         }

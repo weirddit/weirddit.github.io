@@ -52,9 +52,39 @@ const Exporter = (() => {
     return {L, R, n};
   }
 
+  // White flash Comments -> Reaction (same asset). Returns the white-veil opacity (0..1) for every output frame.
+  //   fade in : last N frames of the comments screen, opacity k/N (k = 1..N) -> the last comments frame is 100% white
+  //   swap    : happens between that frame and the next, while the screen is fully white
+  //   fade out: first N frames of the reaction screen, opacity 1 - k/N (k = 1..N) -> back to 0%
+  // Every frame changes by exactly 1/N, so the veil moves at a constant speed. Segment membership uses the same
+  // rule as the render loop, so the swap lands exactly on the real cut. If a screen is shorter than N frames, N shrinks to fit.
+  function planFlash(list, nFrames, fps, frames){
+    const alpha = new Float64Array(nFrames);
+    if(!(frames > 0)) return alpha;
+    const first = list.map(() => -1);
+    for(let i = 0, s = 0; i < nFrames; i++){
+      const t = i / fps;
+      while(s + 1 < list.length && list[s + 1].start <= t + 1e-9) s++;
+      if(first[s] < 0) first[s] = i;
+    }
+    for(let k = 0; k + 1 < list.length; k++){
+      const a = list[k], b = list[k + 1];
+      if(a.gap || b.gap || a.cls !== 'comments' || b.cls !== 'reaction' || a.asset !== b.asset) continue;
+      if(first[k] < 0 || first[k + 1] < 0) continue;
+      const fa = first[k], fb = first[k + 1];
+      const fe = k + 2 < list.length && first[k + 2] >= 0 ? first[k + 2] : nFrames;
+      const N = Math.min(frames, fb - fa), M = Math.min(frames, fe - fb);
+      if(N < 1 || M < 1) continue;
+      for(let j = 1; j <= N; j++) alpha[fb - N + j - 1] = j / N;
+      for(let j = 1; j <= M; j++) alpha[fb + j - 1] = 1 - j / M;
+    }
+    return alpha;
+  }
+
   async function run(){
     const list = segs.map(s => ({...s}));
     const PI = {...Store.pattern()};
+    const TR = {...Store.transition()};
     const total = list.reduce((m, s) => Math.max(m, s.start + s.dur), 0);
     const W = EXPORT.width, H = EXPORT.height, fps = EXPORT.fps;
     let venc = null, aenc = null, fatal = null;
@@ -143,6 +173,11 @@ const Exporter = (() => {
       venc = new VideoEncoder({output:(c, m) => muxer.addVideoChunk(c, m), error:e => { fatal = e; }});
       venc.configure(vcfg);
       const nFrames = Math.ceil(total * fps);
+      // White flash: veil is applied on a copy of the frame, so the cached base frame stays untouched.
+      // All images are already decoded above, so the reaction image appears with no hitch.
+      const flashA = planFlash(list, nFrames, fps, TR.frames);
+      let flashCv = null, flashG = null;
+      if(flashA.some(v => v > 0)){ flashCv = document.createElement('canvas'); flashCv.width = W; flashCv.height = H; flashG = flashCv.getContext('2d', {alpha:false}); }
       let cur = -1, key = true, wasActive = false;
       for(let i = 0; i < nFrames; i++){
         if(fatal) throw fatal;
@@ -167,8 +202,13 @@ const Exporter = (() => {
         }
         wasActive = active;
         let src = canvas;
+        if(flashG && flashA[i] > 0){
+          flashG.drawImage(canvas, 0, 0);
+          flashG.globalAlpha = flashA[i]; flashG.fillStyle = '#fff'; flashG.fillRect(0, 0, W, H); flashG.globalAlpha = 1;
+          src = flashCv;
+        }
         if(outG){
-          outG.drawImage(canvas, 0, 0);
+          outG.drawImage(src, 0, 0);
           const c = Captions.at(caps, t);
           if(c) Captions.draw(outG, W, H, c.text, {size:CS.size, pos:CS.pos, age:t - c.start});
           src = outCv;
@@ -221,4 +261,5 @@ const Exporter = (() => {
   };
   if(!supported) note.textContent = 'Export needs a Chromium browser (Chrome or Edge).';
   Bus.on('timeline:changed', list => { segs = list; refresh(); });
+  return {fps:EXPORT.fps};
 })();

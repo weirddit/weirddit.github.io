@@ -63,6 +63,15 @@
               <button type="button" class="rm" data-key="blur" data-step="1" aria-label="More blur">+</button>
             </div>
           </div>
+          <div class="control">
+            <div class="control-head"><label for="cmFlash">White flash to Reaction (all assets)</label><output id="cmFlashVal"></output></div>
+            <div class="control-row">
+              <button type="button" class="rm" data-tstep="-1" aria-label="Shorter flash">&minus;</button>
+              <input type="range" id="cmFlash" min="0" max="60" step="1">
+              <button type="button" class="rm" data-tstep="1" aria-label="Longer flash">+</button>
+            </div>
+          </div>
+          <p class="cp-note">Frames per side: the screen fades to white at the end of the comments screen, the reaction image is swapped in behind it, then the white fades away. The same setting applies to every asset. It appears only in the exported video. 0 = off.</p>
           <button type="button" class="rm cm-reset" id="cmReset">Reset to default</button>
         </div>
       </div>

@@ -1,178 +1,45 @@
-<!DOCTYPE html>
-<html lang="en-US">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Shorts Auto Editor</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-<div class="app">
-  <main class="workspace">
-    <section class="card" id="module-assets">
-      <div class="tabs">
-        <button class="tab-btn" id="tabBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="tabMenu">
-          <span id="tabTitle">Upload Assets</span>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-        <div class="tab-menu" id="tabMenu" hidden>
-          <button type="button" data-tab="assets" aria-current="true">Upload Assets</button>
-          <button type="button" data-tab="comments">Comments</button>
-          <button type="button" data-tab="pattern">Pattern Interrupt</button>
-          <button type="button" data-tab="captions">Captions</button>
-        </div>
-      </div>
-      <div class="tab-panel" data-panel="assets">
-      <div class="actions">
-        <button class="add-btn" id="musBtn" type="button">+ Add Music</button>
-        <button class="add-btn" id="addBtn" type="button">+ Add Assets</button>
-        <input type="file" id="musInput" accept="audio/*" hidden>
-      </div>
-      <div class="chip" id="musChip" hidden>
-        <span id="musName"></span>
-        <button type="button" id="musRemove" title="Remove music" aria-label="Remove music">✕ Remove</button>
-      </div>
-      <div class="sets" id="sets"></div>
-      <button class="dl-btn" id="dlBtn" disabled>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
-        <span id="dlLabel">Export</span>
-      </button>
-      <div class="dl-note" id="dlNote"></div>
-      </div>
-      <div class="tab-panel" data-panel="comments" hidden>
-        <div class="cm-empty" id="cmEmpty">Complete an asset in Upload Assets to preview its comments screen.</div>
-        <div id="cmEditor" hidden>
-          <label class="cm-pick">Asset <select id="cmSelect"></select></label>
-          <canvas class="cm-canvas" id="cmCanvas" width="1080" height="1920" aria-label="Comments screen preview"></canvas>
-          <div class="control">
-            <div class="control-head"><label for="cmShift">Meme image position (default = top, move down)</label><output id="cmShiftVal"></output></div>
-            <div class="control-row">
-              <button type="button" class="rm" data-key="shift" data-step="-1" aria-label="Move meme image down">−</button>
-              <input type="range" id="cmShift" min="-30" max="0" step="0.1">
-              <button type="button" class="rm" data-key="shift" data-step="1" aria-label="Move meme image up">+</button>
-            </div>
-          </div>
-          <div class="control">
-            <div class="control-head"><label for="cmBlur">Background blur</label><output id="cmBlurVal"></output></div>
-            <div class="control-row">
-              <button type="button" class="rm" data-key="blur" data-step="-1" aria-label="Less blur">−</button>
-              <input type="range" id="cmBlur" min="0" max="100" step="1">
-              <button type="button" class="rm" data-key="blur" data-step="1" aria-label="More blur">+</button>
-            </div>
-          </div>
-          <div class="control">
-            <div class="control-head"><label for="cmFlash">White flash to Reaction (all assets)</label><output id="cmFlashVal"></output></div>
-            <div class="control-row">
-              <button type="button" class="rm" data-tstep="-1" aria-label="Shorter flash">&minus;</button>
-              <input type="range" id="cmFlash" min="0" max="60" step="1">
-              <button type="button" class="rm" data-tstep="1" aria-label="Longer flash">+</button>
-            </div>
-          </div>
-          <p class="cp-note">Frames per side: the screen fades to white at the end of the comments screen, the reaction image is swapped in behind it, then the white fades away. The same setting applies to every asset. It appears only in the exported video. 0 = off.</p>
-          <button type="button" class="rm cm-reset" id="cmReset">Reset to default</button>
-        </div>
-      </div>
-      <div class="tab-panel" data-panel="pattern" hidden>
-        <div class="cm-empty" id="cpEmpty">Upload the meme image of Asset 1 in Upload Assets to preview the pattern interrupt.</div>
-        <div id="cpEditor" hidden>
-          <canvas class="cm-canvas" id="cpCanvas" width="1080" height="1920" aria-label="Pattern interrupt preview (Asset 1 meme screen)"></canvas>
-          <p class="cp-note">Preview shows the first frame of Asset 1&rsquo;s meme screen (no audio). The zoom, motion blur and the return to normal appear only in the exported video. After reaching the Normal Value it drifts to 0 over the rest of the meme audio. Memes 2, 3, &hellip; get no zoom or blur, but each one starts at the Normal Value and drifts to 0 over its own meme audio.</p>
-          <div class="control">
-            <div class="control-head"><label for="cpZoom">Zoom (− out &nbsp;·&nbsp; + in)</label><output id="cpZoomVal"></output></div>
-            <div class="control-row">
-              <button type="button" class="rm" data-pstep="-5" data-pkey="zoom" aria-label="Zoom out more">−</button>
-              <div class="range-wrap">
-                <input type="range" id="cpZoom" min="-50" max="50" step="5" value="0">
-                <div class="ticks" aria-hidden="true"></div>
-                <div class="tick-labels" aria-hidden="true"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
-              </div>
-              <button type="button" class="rm" data-pstep="5" data-pkey="zoom" aria-label="Zoom in more">+</button>
-            </div>
-          </div>
-          <div class="control" id="cpNormalBox">
-            <div class="control-head"><label for="cpNormal">Normal Value</label><output id="cpNormalVal"></output></div>
-            <div class="control-row">
-              <button type="button" class="rm" data-pstep="-5" data-pkey="normal" aria-label="Normal value lower">−</button>
-              <div class="range-wrap">
-                <input type="range" id="cpNormal" min="-50" max="50" step="5" value="0">
-                <div class="ticks" aria-hidden="true"></div>
-                <div class="tick-labels" aria-hidden="true"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
-              </div>
-              <button type="button" class="rm" data-pstep="5" data-pkey="normal" aria-label="Normal value higher">+</button>
-            </div>
-          </div>
-          <div class="control">
-            <div class="control-head"><label for="cpDur">Time to return to normal</label><output id="cpDurVal"></output></div>
-            <div class="control-row">
-              <button type="button" class="rm" data-pstep="-0.1" data-pkey="dur" aria-label="Shorter">−</button>
-              <div class="range-wrap"><input type="range" id="cpDur" min="0.1" max="1" step="0.1" value="1"></div>
-              <button type="button" class="rm" data-pstep="0.1" data-pkey="dur" aria-label="Longer">+</button>
-            </div>
-          </div>
-          <div class="control" id="cpBlurBox">
-            <div class="control-head"><label for="cpBlur">Motion blur (zoom phase)</label><output id="cpBlurVal"></output></div>
-            <div class="control-row">
-              <button type="button" class="rm" data-pstep="-5" data-pkey="blur" aria-label="Less motion blur">−</button>
-              <div class="range-wrap"><input type="range" id="cpBlur" min="0" max="100" step="5" value="50"></div>
-              <button type="button" class="rm" data-pstep="5" data-pkey="blur" aria-label="More motion blur">+</button>
-            </div>
-          </div>
-          <div class="control">
-            <div class="control-head"><span id="cpTargetLbl">Apply to</span></div>
-            <div class="switch-row">
-              <span id="cpLblScreen">Whole screen</span>
-              <button type="button" class="switch" id="cpTarget" role="switch" aria-checked="false" aria-labelledby="cpTargetLbl"><i></i></button>
-              <span id="cpLblMeme">Meme image only</span>
-            </div>
-          </div>
-          <button type="button" class="rm cm-reset" id="cpReset">Reset to default</button>
-        </div>
-      </div>
-      <div class="tab-panel" data-panel="captions" hidden>
-        <div class="cap-list" id="capList"></div>
-        <button class="add-btn cap-add" id="capAdd" type="button">+ Add Caption</button>
-        <p class="cp-note cap-len" id="capLen"></p>
-        <canvas class="cm-canvas" id="capCanvas" width="1080" height="1920" aria-label="Captions preview (black screen with header)"></canvas>
-        <p class="cp-note">Preview is only a black screen with the header and a sample of your caption. The exported video shows each caption at its set time.</p>
-        <div class="control">
-          <div class="control-head"><label for="capSize">Text size</label><output id="capSizeVal"></output></div>
-          <div class="control-row">
-            <button type="button" class="rm" data-ckey="size" data-cstep="-0.5" aria-label="Smaller text">&minus;</button>
-            <input type="range" id="capSize" min="6" max="30" step="0.5">
-            <button type="button" class="rm" data-ckey="size" data-cstep="0.5" aria-label="Bigger text">+</button>
-          </div>
-        </div>
-        <div class="control">
-          <div class="control-head"><label for="capPos">Position (&minus; top &nbsp;&middot;&nbsp; + bottom)</label><output id="capPosVal"></output></div>
-          <div class="control-row">
-            <button type="button" class="rm" data-ckey="pos" data-cstep="-1" aria-label="Move text up">&minus;</button>
-            <input type="range" id="capPos" min="5" max="95" step="1">
-            <button type="button" class="rm" data-ckey="pos" data-cstep="1" aria-label="Move text down">+</button>
-          </div>
-        </div>
-        <button type="button" class="rm cm-reset" id="capReset">Reset to default</button>
-      </div>
-      <img hidden class="overlay" alt="">
-    </section>
-  </main>
-</div>
-
-<script src="vendor/mp4-muxer.js"></script>
-<script src="assets/header.js"></script>
-<script src="js/app.js"></script>
-<script src="js/store.js"></script>
-<script src="js/blur-bg.js"></script>
-<script src="js/frame.js"></script>
-<script src="js/timeline.js"></script>
-<script src="js/assets-ui.js"></script>
-<script src="js/captions.js"></script>
-<script src="js/exporter.js"></script>
-<script src="js/comments-ui.js"></script>
-<script src="js/pattern-ui.js"></script>
-<script src="js/captions-ui.js"></script>
-<script src="js/tabs.js"></script>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weirddit</title>
+<link rel="icon" href="assets/avatar.png">
+<style>
+  html, body { height: 100%; margin: 0; background: #fff; }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+  .shorts-logo { width: 260px; max-width: 70vw; height: auto; }
+  .avatar {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+  }
+  .visit {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 26px;
+    border-radius: 999px;
+    background: #111;
+    color: #fff;
+    font: 600 16px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    text-decoration: none;
+  }
+  .visit:hover { background: #333; }
+</style>
+<img class="shorts-logo" src="assets/shorts-logo.png" alt="YouTube Shorts">
+  <img class="avatar" src="assets/avatar.png" alt="Weirddit">
+  <a class="visit" href="https://www.youtube.com/@weirddit" target="_blank" rel="noopener">
+    <span>Visit Channel</span>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>
+  </a>
+  
 </body>
 </html>
